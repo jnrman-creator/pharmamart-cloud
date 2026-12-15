@@ -1,0 +1,54 @@
+const { getPool } = require('../lib/db');
+const { send, bodyOf, method } = require('../lib/http');
+const { requireUser } = require('../lib/auth');
+const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims']);
+module.exports = async (req, res) => {
+  if (!method(req, res, ['GET','POST'])) return;
+  try {
+    const user = await requireUser(req);
+    const pool = getPool();
+    if (req.method === 'GET') {
+      const store = String(req.query?.store || '');
+      if (!STORES.has(store)) return send(res, 400, { error: 'Unknown or unsupported data store.' });
+      const since = req.query?.since ? new Date(String(req.query.since)) : null;
+      const args = [user.organisation_id, user.branch_id, store];
+      let filter = '';
+      if (since && !Number.isNaN(since.getTime())) { args.push(since.toISOString()); filter = ' and updated_at > $4'; }
+      const r = await pool.query(
+        `select record_key,payload,updated_at,deleted_at from public.sync_records
+          where organisation_id=$1 and branch_id=$2 and store_name=$3${filter}
+          order by updated_at asc limit 10000`, args
+      );
+      return send(res, 200, { records: r.rows, branch: { id: user.branch_id, name: user.branch_name }, organisationId: user.organisation_id });
+    }
+    const b = bodyOf(req);
+    if (!Array.isArray(b.records) || b.records.length > 500) return send(res, 400, { error: 'Send a records array containing no more than 500 items per request.' });
+    const client = await pool.connect();
+    let saved = 0;
+    try {
+      await client.query('begin');
+      for (const row of b.records) {
+        const store = String(row.store_name || '');
+        const key = String(row.record_key || '');
+        if (!STORES.has(store) || !key || key.length > 200 || !row.payload || typeof row.payload !== 'object' || Array.isArray(row.payload)) continue;
+        const stamp = row.updated_at && !Number.isNaN(new Date(row.updated_at).getTime()) ? new Date(row.updated_at).toISOString() : new Date().toISOString();
+        const deleted = row.deleted_at && !Number.isNaN(new Date(row.deleted_at).getTime()) ? new Date(row.deleted_at).toISOString() : null;
+        const r = await client.query(
+          `insert into public.sync_records(organisation_id,branch_id,store_name,record_key,payload,updated_at,deleted_at)
+           values($1,$2,$3,$4,$5::jsonb,$6,$7)
+           on conflict(organisation_id,branch_id,store_name,record_key) do update
+             set payload=excluded.payload,updated_at=excluded.updated_at,deleted_at=excluded.deleted_at
+           where excluded.updated_at >= public.sync_records.updated_at`,
+          [user.organisation_id, user.branch_id, store, key, JSON.stringify(row.payload), stamp, deleted]
+        );
+        if (r.rowCount) saved++;
+      }
+      await client.query('commit');
+    } catch (e) { await client.query('rollback'); throw e; }
+    finally { client.release(); }
+    return send(res, 200, { saved, branchId: user.branch_id });
+  } catch (e) {
+    const status = /session|sign in|cloud user|branch access/i.test(e.message) ? 401 : 500;
+    return send(res, status, { error: e.message || 'Cloud synchronisation failed.' });
+  }
+};

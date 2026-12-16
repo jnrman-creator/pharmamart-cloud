@@ -51,6 +51,40 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-vis
 @media(max-width:1050px){.kpis{grid-template-columns:repeat(2,1fr)}.dashgrid{grid-template-columns:1fr}.global-search{width:220px}}
 @media(max-width:720px){:root{--top:60px}.sidebar{transform:translateX(-100%);width:270px!important}.draweropen .sidebar{transform:translateX(0)}.main,.collapsed .main{margin-left:0}.topbar{padding:0 13px;gap:9px}.crumb{display:none}.global-search{width:auto;flex:1}.top-actions .hide-mobile{display:none}.content{padding:19px 13px 85px}.pagehead{align-items:flex-start}.pagehead h1{font-size:23px}.headactions{flex-wrap:wrap}.kpis{gap:9px}.card{padding:14px}.kpi-value{font-size:22px}.poslayout{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.formrow.full{grid-column:auto}.mobilebar{position:fixed;bottom:0;left:0;right:0;height:63px;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;z-index:25}.mobilebar button{border:0;background:none;color:var(--muted);font-size:9px;display:grid;gap:4px;justify-items:center}.mobilebar svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8}.chart{height:190px}}
 @media print{body{background:#fff!important;color:#000!important}.sidebar,.topbar,.headactions,.mobilebar,.no-print{display:none!important}.main{margin:0!important}.content{padding:0!important}.card{box-shadow:none;border:1px solid #ccc;break-inside:avoid}.table th{background:#eee!important;color:#000!important}}
+
+/* Consistent, subtle motion across PharmaMart */
+:root{--motion-fast:160ms;--motion-mid:240ms;--motion-slow:360ms;--ease-ui:cubic-bezier(.2,.75,.25,1)}
+button,.iconbtn,.primary,.secondary,.quiet,.navitem,.tab,.producttile,.card,.insight,.pill,.field,.searchbox,.global-search,.avatar,.kpi-icon,.table td,.mobilebar button{
+ transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease,border-color var(--motion-fast) ease,box-shadow var(--motion-mid) var(--ease-ui),transform var(--motion-mid) var(--ease-ui),opacity var(--motion-mid) ease;
+}
+#view > *{animation:pageEnter var(--motion-slow) var(--ease-ui) both}
+#view .card,#view .insight,#view .producttile,#view .tablewrap,#view .toolbar,#view .tabs{
+ animation:contentEnter 300ms var(--ease-ui) both;
+}
+#view .card:nth-child(2),#view .insight:nth-child(2),#view .producttile:nth-child(2){animation-delay:35ms}
+#view .card:nth-child(3),#view .insight:nth-child(3),#view .producttile:nth-child(3){animation-delay:70ms}
+#view .card:nth-child(4),#view .insight:nth-child(4),#view .producttile:nth-child(4){animation-delay:105ms}
+.card:hover{box-shadow:0 15px 38px #00000012}
+.insight:hover,.producttile:hover{transform:translateY(-2px);border-color:var(--g-400)}
+.iconbtn:hover,.secondary:hover,.quiet:hover{background:var(--soft)}
+.primary:active,.secondary:active,.iconbtn:active,.navitem:active,.producttile:active{transform:scale(.98)}
+.field:focus,.searchbox:focus-within,.global-search:focus-visible{border-color:var(--g-500);box-shadow:0 0 0 3px color-mix(in srgb,var(--g-400) 18%,transparent)}
+.navitem svg,.mobilebar svg{transition:transform var(--motion-mid) var(--ease-ui)}
+.navitem:hover svg,.mobilebar button:active svg{transform:scale(1.12)}
+.tab{transition:color var(--motion-fast) ease,border-color var(--motion-fast) ease}
+.table tbody tr{transition:background-color var(--motion-fast) ease}
+.modalback.show{animation:backdropIn 180ms ease both}
+.modalback.show .modal{animation:modalEnter 240ms var(--ease-ui) both}
+#authGate[style*="display: flex"] .card{animation:authEnter 360ms var(--ease-ui) both}
+@keyframes pageEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes contentEnter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes modalEnter{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes backdropIn{from{opacity:0}to{opacity:1}}
+@keyframes authEnter{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
 </style>
 </head>
 <body>

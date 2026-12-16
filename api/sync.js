@@ -1,7 +1,7 @@
 const { getPool } = require('../lib/db');
 const { send, bodyOf, method } = require('../lib/http');
 const { requireUser } = require('../lib/auth');
-const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims']);
+const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns']);
 module.exports = async (req, res) => {
   if (!method(req, res, ['GET','POST'])) return;
   try {

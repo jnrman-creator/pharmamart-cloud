@@ -258,7 +258,7 @@ async function saveReturn(saleId){
  if(!items.length){toast('Enter at least one quantity to return.');return}
  const method=$('#retMethod').value,reason=$('#retReason').value.trim(),rows=await all('returns'),returnNo='RT-'+String(rows.length+1).padStart(6,'0'),date=today();
  const ret={returnNo,saleId,saleReceipt:sale.receipt,date,at:new Date().toISOString(),branchId:activeBranchId(),cashier:activeUser?.username||'owner',refundMethod:method,reason,items,total,status:'processing'};
- await add('returns',ret);
+ ret.id=await add('returns',ret);
  try{
   for(const item of items){if(item.condition!=='resellable')continue;const product=(await all('products')).find(p=>p.id===item.productId);if(!product)throw Error('Product record missing for '+item.name+'.');for(const alloc of item.batchRestores){const batch=(await all('batches')).find(b=>b.productId===item.productId&&b.batchNo===alloc.batchNo);if(!batch)throw Error('Original batch '+alloc.batchNo+' is missing. No further stock changes should be made until it is reviewed.');batch.qtyRemaining=Number(batch.qtyRemaining||0)+alloc.qty;await put('batches',batch);}
    product.stock=Number(product.stock||0)+item.qty;await put('products',product);

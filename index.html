@@ -258,7 +258,7 @@ async function stockAdjustModal(){
  <div class="formrow"><label>Quantity</label><input id="saQty" type="number" min="1" step="1" class="field" value="1"></div>
  <div class="formrow" id="saBatchRow"><label>Batch / lot number (optional)</label><input id="saBatch" class="field" placeholder="Auto-generated if blank"></div>
  <div class="formrow" id="saExpiryRow"><label>Expiry date (optional)</label><input id="saExpiry" type="date" class="field"></div>
- <div class="formrow" id="saCostRow"><label>Unit cost (GHS)</label><input id="saCost" type="number" min="0" step=".01" class="field" value="0"></div>
+ <div class="formrow" id="saCostRow"><label>Unit cost (GHS)</label><input id="saCost" type="number" min="0" step=".01" class="field" value="${p.cost??0}"></div>
  <div class="formrow full"><label>Reason</label><input id="saReason" class="field" placeholder="e.g. Opening balance correction, damaged goods, count variance"></div>
  </div><p class="kpi-foot">Increases create a new traceable batch. Reductions remove quantity from the earliest-expiring batches first and keep the product total aligned.</p>`,
  `<button class="secondary" onclick="closeModal()">Cancel</button><button class="primary" onclick="saveStockAdjustment()">Save adjustment</button>`);

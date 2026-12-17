@@ -243,14 +243,8 @@ async function finishForgotPassword(id){
 }
 async function logout(){const id=Number(authSession()),u=(await all('users')).find(x=>x.id===id);sessionStorage.removeItem('pm-auth-user');sessionStorage.removeItem('pm-cloud-token');activeUser=null;if(u)await add('loginHistory',{username:u.username,at:new Date().toISOString(),result:'Logout'});showAuth(false)}
 function currentUser(){return all('users').then(us=>us.find(u=>u.id===Number(authSession())))}
-async function seed(){await ensureBranch();const p=await all('products');if(!p.length){for(const x of [
-{name:'Paracetamol 500mg',category:'Medicine',sku:'MED-001',barcode:'100000001',price:12,cost:7,stock:120,reorder:25,expiry:'2027-08-30'},
-{name:'Vitamin C 1000mg',category:'Medicine',sku:'MED-002',barcode:'100000002',price:35,cost:22,stock:42,reorder:15,expiry:'2027-03-15'},
-{name:'Hand Sanitizer 500ml',category:'Personal Care',sku:'MART-001',barcode:'200000001',price:28,cost:17,stock:8,reorder:12,expiry:'2028-01-01'},
-{name:'Baby Wipes',category:'Baby Products',sku:'MART-002',barcode:'200000002',price:22,cost:13,stock:64,reorder:20,expiry:''},
-{name:'ORS Sachet',category:'Medicine',sku:'MED-003',barcode:'100000003',price:5,cost:2.5,stock:200,reorder:40,expiry:'2027-11-20'},
-{name:'Bottled Water 500ml',category:'Beverages',sku:'MART-003',barcode:'200000003',price:4,cost:2,stock:90,reorder:24,expiry:'2027-01-10'}
-])await add('products',x)}
+async function seed(){await ensureBranch();const p=await all('products');// Fresh devices start empty; real shop records are downloaded after cloud sign-in.
+
 if(!(await all('users')).length)await add('users',{name:'Owner Account',username:'owner',role:'Super Admin',status:'Active'});
 const batches=await all('batches');if(!batches.length){for(const item of await all('products'))if(item.stock>0)await add('batches',{productId:item.id,batchNo:'OPENING-'+item.id,expiry:item.expiry||'',received: new Date().toISOString().slice(0,10),qtyIn:item.stock,qtyRemaining:item.stock,cost:item.cost||0,source:'Opening balance'});}
 if(!(await all('settings')).length)await add('settings',{key:'business',name:'Your Pharmacy & Mart',branch:'Main Branch',currency:'GHS'});

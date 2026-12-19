@@ -430,7 +430,47 @@ async function restoreAutoBackup(id){
 async function renderAutoBackupPanel(){
  const snapshots=(await all('autoBackups')).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  const status=snapshots[0]?('Last automatic snapshot: '+new Date(snapshots[0].createdAt).toLocaleString()+' · '+snapshots[0].recordCount+' records'):'No automatic snapshot yet. A snapshot is created after changes and periodically while the app is open.';
- return '<div class="card" style="margin-top:15px"><div class="cardhead"><div><h3>Automatic local protection</h3><p id="autoBackupStatus">'+esc(status)+'</p></div><button class="secondary" onclick="createAutoSnapshot()">Create snapshot now</button></div><p class="kpi-foot">Up to five recent snapshots are kept inside this browser on this device. Download a separate backup to protect against device loss.</p>'+(snapshots.length?table(['Created','Records','Action'],snapshots.map(x=>[new Date(x.createdAt).toLocaleString(),x.recordCount,'<button class="quiet" onclick="restoreAutoBackup('+x.id+')">Restore snapshot</button>'])):'<div class="empty">No snapshots saved yet.</div>')+'</div>';
+ let cloudHtml='<div class="card" style="margin-top:15px"><div class="cardhead"><div><h3>Cloud backup & recovery</h3><p>Keep a recoverable copy in your secure PharmaMart cloud account, separate from this browser.</p></div><span class="pill">'+(cloudToken()?'CONNECTED':'NOT CONNECTED')+'</span></div>';
+ if(!cloudToken())cloudHtml+='<p class="kpi-foot">Sign in to your cloud shop account to create or restore cloud backups.</p>';
+ else cloudHtml+='<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" onclick="createCloudBackup()">Create cloud backup now</button><button class="secondary" onclick="refreshCloudBackups()">Refresh backup list</button></div><div id="cloudBackupList" style="margin-top:14px"><p class="kpi-foot">Loading cloud backup history…</p></div>';
+ cloudHtml+='<p class="kpi-foot">Cloud backups are branch-specific snapshots of records already synchronised to the cloud. Sync this device first to include its latest offline changes. Restore replaces the matching local data sections after downloading a safety copy.</p></div>';
+ setTimeout(()=>{if(cloudToken())refreshCloudBackups().catch(e=>{const el=$('#cloudBackupList');if(el)el.textContent='Could not load cloud backups: '+e.message})},0);
+ return cloudHtml+'<div class="card" style="margin-top:15px"><div class="cardhead"><div><h3>Automatic local protection</h3><p id="autoBackupStatus">'+esc(status)+'</p></div><button class="secondary" onclick="createAutoSnapshot()">Create snapshot now</button></div><p class="kpi-foot">Up to five recent snapshots are kept inside this browser on this device. Download a separate backup to protect against device loss.</p>'+(snapshots.length?table(['Created','Records','Action'],snapshots.map(x=>[new Date(x.createdAt).toLocaleString(),x.recordCount,'<button class="quiet" onclick="restoreAutoBackup('+x.id+')">Restore snapshot</button>'])):'<div class="empty">No snapshots saved yet.</div>')+'</div>';
+}
+async function refreshCloudBackups(){
+ const el=$('#cloudBackupList');if(!el)return;
+ try{
+  const data=await cloudApi('/api/backups');
+  const rows=data.backups||[];
+  el.innerHTML=rows.length?table(['Created','Records','Backup','Action'],rows.map(x=>[new Date(x.createdAt).toLocaleString(),x.recordCount,esc(x.label||'Cloud backup'),'<button class="quiet" onclick="restoreCloudBackup('+Number(x.id)+')">Restore</button>'])):'<div class="empty">No cloud backups saved for this branch yet.</div>';
+ }catch(e){el.textContent='Could not load cloud backups: '+e.message}
+}
+async function createCloudBackup(){
+ if(!cloudToken()){toast('Sign in to your cloud account first.');return}
+ try{
+  toast('Synchronising before cloud backup…');
+  await cloudSyncNow({silent:true});
+  const data=await cloudApi('/api/backups',{method:'POST',body:JSON.stringify({label:'Manual cloud backup'})});
+  toast('Cloud backup created · '+data.recordCount+' records.');
+  await refreshCloudBackups();
+ }catch(e){toast('Cloud backup failed: '+e.message)}
+}
+async function restoreCloudBackup(id){
+ if(!cloudToken()){toast('Sign in to your cloud account first.');return}
+ if(!confirm('Restore this cloud backup to the current device? Current local records in the included sections will be replaced. A safety backup will download first.'))return;
+ try{
+  const data=await cloudApi('/api/backups?id='+encodeURIComponent(id));
+  const stores=data.backup?.stores;if(!stores||typeof stores!=='object')throw Error('The selected cloud backup is incomplete.');
+  const included=Object.keys(stores).filter(k=>BACKUP_STORES.includes(k)&&Array.isArray(stores[k]));
+  if(!included.length)throw Error('No supported data sections were found in this cloud backup.');
+  const safety={app:'PharmaMart',version:1,createdAt:new Date().toISOString(),stores:{}};
+  for(const name of BACKUP_STORES)safety.stores[name]=await all(name);
+  download(JSON.stringify(safety,null,2),'pharmamart-before-cloud-restore-'+Date.now()+'.json','application/json');
+  for(const name of included){await clearStore(name);for(const row of stores[name])await put(name,row,true)}
+  await audit('Restored cloud backup','Backup '+id+' · '+included.length+' sections');
+  toast('Cloud backup restored. Your pre-restore safety file was downloaded.');
+  await render();
+ }catch(e){toast('Cloud restore failed: '+e.message)}
 }
 async function readAndValidateBackup(file){const data=JSON.parse(await file.text());if(data.app!=='PharmaMart'||!data.stores||typeof data.stores!=='object')throw Error('This is not a valid PharmaMart backup.');const included=Object.keys(data.stores).filter(k=>BACKUP_STORES.includes(k));if(!included.length)throw Error('The backup contains no recognised data stores.');let records=0;for(const store of included){const rows=data.stores[store];if(!Array.isArray(rows))throw Error('Invalid records in '+store+'.');for(const row of rows){if(!row||typeof row!=='object'||Array.isArray(row)||!Number.isFinite(Number(row.id)))throw Error('A record in '+store+' is missing a valid ID.');}records+=rows.length;}return {data,included,records};}
 async function verifyBackup(){const f=$('#restoreFile').files[0];if(!f){toast('Choose a backup file first.');return}try{const v=await readAndValidateBackup(f);toast('Backup verified: '+v.included.length+' data sections and '+v.records+' records. No data was changed.')}catch(e){toast('Backup verification failed: '+e.message)}}

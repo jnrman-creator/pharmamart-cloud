@@ -161,8 +161,8 @@ function all(store){return new Promise((res,rej)=>{const r=db.transaction(store)
 const SYNCABLE_STORES=new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','customerPayments','supplierPayments','claims','returns']);
 function stampLocal(store,obj,preserveSyncStamp=false){if(SYNCABLE_STORES.has(store)&&!preserveSyncStamp)obj._syncUpdatedAt=new Date().toISOString();return obj}
 function scheduleAutoBackup(){if(autoBackupTimer)clearTimeout(autoBackupTimer);autoBackupTimer=setTimeout(()=>autoBackupSnapshot().catch(e=>console.warn('Automatic backup skipped:',e)),60000)}
-function put(store,obj,preserveSyncStamp=false){obj=stampLocal(store,obj,preserveSyncStamp);return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).put(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{if(store!=='autoBackups')scheduleAutoBackup()}})}
-function add(store,obj){obj=stampLocal(store,obj);return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).add(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{if(store!=='autoBackups')scheduleAutoBackup()}})}
+function put(store,obj,preserveSyncStamp=false){obj=stampLocal(store,obj,preserveSyncStamp);return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).put(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{if(store!=='autoBackups'){scheduleAutoBackup();if(SYNCABLE_STORES.has(store))scheduleCloudSync()}}})}
+function add(store,obj){obj=stampLocal(store,obj);return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).add(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{if(store!=='autoBackups'){scheduleAutoBackup();if(SYNCABLE_STORES.has(store))scheduleCloudSync()}}})}
 function deleteRecord(store,id){return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).delete(id);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 function clearStore(store){return new Promise((res,rej)=>{const r=db.transaction(store,'readwrite').objectStore(store).clear();r.onsuccess=res;r.onerror=()=>rej(r.error)})}
 async function audit(action,detail){await add('audit',{action,detail,at:new Date().toISOString(),by:activeUser?.username||'system'})}
@@ -317,7 +317,7 @@ view.innerHTML=header('Cloud synchronisation','Connect this offline-first instal
 <p class="kpi-foot" style="margin-top:12px">The shop account code identifies your organisation. Keep it with your owner username and password. Cloud passwords are hashed on the server; passwords and local staff records are not synchronised.</p></div>
 <div class="card"><h3>Sync health</h3><div class="insight"><div class="insightmark">⇅</div><div><strong id="cloudAuthState">${cloudToken()?'Cloud session present':'Sign in or create a shop account'}</strong><p>Local IndexedDB remains available offline. Sync runs manually and retries when the device comes back online.</p></div></div><div class="insight"><div class="insightmark">▣</div><div><strong>Protected cloud database</strong><p>Vercel API connects to Neon. Database credentials remain server-side and are never sent to the browser.</p></div></div><div id="cloudLog" class="kpi-foot">${cc.lastSync?'Last successful sync: '+esc(cc.lastSync):'No synchronisation has been run in this session.'}</div></div>
 </div>
-<div class="card" style="margin-top:15px"><h3>Using the same shop on another computer</h3><ol class="subtitle" style="line-height:1.8"><li>Create your shop account on the first computer.</li><li>Keep the generated shop account code.</li><li>Open PharmaMart on the second computer and sign in using the same code, username and password.</li><li>Press Sync now on both computers to transfer supported records.</li></ol><p class="kpi-foot">Current cloud sync is scoped to the first branch assigned to the signed-in account. Multi-branch selection, conflict review, record deletion propagation and transaction-level server posting require further implementation and testing.</p></div>`;
+<div class="card" style="margin-top:15px"><h3>Using the same shop on another computer</h3><ol class="subtitle" style="line-height:1.8"><li>Create your shop account on the first computer.</li><li>Keep the generated shop account code.</li><li>Open PharmaMart on the second computer and sign in using the same code, username and password.</li><li>Press Sync now on both computers to transfer supported records.</li></ol><p class="kpi-foot">Cloud sync includes supported sales, stock, customer, purchasing, pharmacy, finance and returns records. Changes sync automatically while online and remain saved locally while offline. Sync is still branch-scoped; deletions made offline are not yet propagated to other devices.</p></div>`;
 }
 else {page='dashboard';location.hash='dashboard';view.innerHTML=header('Dashboard','Welcome back to your business workspace.')+`<div class="card"><div class="empty"><strong>That section is no longer available.</strong>Use the simplified menu to open a supported workflow.</div></div>`}
 }
@@ -508,7 +508,7 @@ $('#openCommand').onclick=openCommand;$('#newBtn').onclick=()=>modal('Create new
 $('#backupBtn').onclick=()=>go('backup');$('#logoutBtn').onclick=logout;$('#modalClose').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommand()}if(e.key==='F2'&&page==='pos'){e.preventDefault();$('#posSearch')?.focus()}if(e.key==='F4'&&page==='pos'){e.preventDefault();checkout()}});
 
-const CLOUD_STORE_MAP=['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','customerPayments','supplierPayments','claims'];
+const CLOUD_STORE_MAP=['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','customerPayments','supplierPayments','claims','returns'];
 function cloudConfig(){try{return JSON.parse(localStorage.getItem('pm-cloud-config')||'{}')}catch{return {}}}
 function cloudToken(){return sessionStorage.getItem('pm-cloud-token')||''}
 async function cloudGateSubmit(registering){
@@ -548,8 +548,71 @@ async function cloudLogin(){try{const c=cloudConfig(),organisationSlug=$('#cloud
 function cloudSignOut(){sessionStorage.removeItem('pm-cloud-token');toast('Cloud session ended.');if(page==='cloud')render()}
 async function cloudTest(){try{const d=await cloudApi('/api/health');if(cloudToken())await cloudApi('/api/sync?store=products');if($('#cloudStatus'))$('#cloudStatus').textContent=cloudToken()?'CONNECTED':'API AVAILABLE';toast('Vercel API and Neon database responded successfully.');if($('#cloudAuthState'))$('#cloudAuthState').textContent=d.service+' · '+d.database;}catch(e){toast(e.message)}}
 function uuid(){return crypto.randomUUID?crypto.randomUUID():('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}))}
-async function cloudSyncNow(){if(!cloudToken()){toast('Sign in to your PharmaMart cloud account first.');return}const log=$('#cloudLog');if(log)log.textContent='Synchronising local records…';try{let pushed=0,pulled=0;for(const store of CLOUD_STORE_MAP){const remoteData=await cloudApi('/api/sync?store='+encodeURIComponent(store));const remote=remoteData.records||[];const remoteByKey=new Map(remote.map(r=>[r.record_key,r]));let locals=await all(store);for(const rec of remote){const found=locals.find(x=>x._syncKey===rec.record_key);const remoteStamp=rec.payload?._syncUpdatedAt||rec.updated_at||'';const localStamp=found?._syncUpdatedAt||found?.updatedAt||found?.createdAt||'';if(!found||remoteStamp>localStamp){const obj={...(rec.payload||{}),_syncKey:rec.record_key,_syncUpdatedAt:remoteStamp};if(found)obj.id=found.id;else delete obj.id;await put(store,obj,true);pulled++;}}locals=await all(store);const batch=[];for(const row of locals){const key=row._syncKey||uuid();if(!row._syncKey){row._syncKey=key;row._syncUpdatedAt=row._syncUpdatedAt||new Date().toISOString();await put(store,row)}const localStamp=row._syncUpdatedAt||row.updatedAt||row.createdAt||row.at||new Date().toISOString();const remoteRec=remoteByKey.get(key);const remoteStamp=remoteRec?.payload?._syncUpdatedAt||remoteRec?.updated_at||'';if(!remoteRec||localStamp>remoteStamp)batch.push({store_name:store,record_key:key,payload:row,updated_at:localStamp});}for(let i=0;i<batch.length;i+=500){const out=await cloudApi('/api/sync',{method:'POST',body:JSON.stringify({records:batch.slice(i,i+500)})});pushed+=out.saved||0;}}
-const msg=`Sync complete · ${pushed} records uploaded · ${pulled} records downloaded.`;const c=cloudConfig();c.lastSync=new Date().toLocaleString();saveCloudProfile(c);if(log)log.textContent=msg+' Last run: '+c.lastSync;if($('#cloudStatus'))$('#cloudStatus').textContent='SYNCED';await audit('Cloud synchronisation',msg);toast(msg);if(page==='cloud')render();}catch(e){if(log)log.textContent='Sync error: '+e.message;toast('Cloud sync failed: '+e.message)}}
+let cloudSyncInProgress=false,cloudSyncTimer=null;
+function scheduleCloudSync(){
+ if(!cloudToken()||!navigator.onLine||cloudSyncInProgress)return;
+ if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
+ cloudSyncTimer=setTimeout(()=>cloudSyncNow({silent:true}),4000);
+}
+async function cloudSyncNow(options={}){
+ if(!cloudToken()){if(!options.silent)toast('Sign in to your PharmaMart cloud account first.');return}
+ if(cloudSyncInProgress)return;
+ if(!navigator.onLine){const msg='Offline · changes are saved on this device and will sync when internet returns.';const c=cloudConfig();c.syncStatus='offline';saveCloudProfile(c);if($('#cloudLog'))$('#cloudLog').textContent=msg;if(!options.silent)toast(msg);return}
+ cloudSyncInProgress=true;const log=$('#cloudLog');if(log)log.textContent='Synchronising local records…';
+ try{
+  let pushed=0,pulled=0,checked=0;
+  for(const store of CLOUD_STORE_MAP){
+   let offset=0,remote=[];
+   do{
+    const remoteData=await cloudApi('/api/sync?store='+encodeURIComponent(store)+'&offset='+offset);
+    const pageRecords=remoteData.records||[];remote.push(...pageRecords);checked+=pageRecords.length;
+    offset=Number(remoteData.nextOffset||0);
+   }while(offset>0);
+   const remoteByKey=new Map(remote.map(r=>[r.record_key,r]));
+   let locals=await all(store);
+   for(const rec of remote){
+    const found=locals.find(x=>x._syncKey===rec.record_key);
+    if(rec.deleted_at){if(found)await deleteRecord(store,found.id);continue}
+    const remoteStamp=rec.payload?._syncUpdatedAt||rec.updated_at||'';
+    const localStamp=found?._syncUpdatedAt||found?.updatedAt||found?.createdAt||'';
+    if(!found||Date.parse(remoteStamp)>Date.parse(localStamp||'1970-01-01T00:00:00Z')){
+     const obj={...(rec.payload||{}),_syncKey:rec.record_key,_syncUpdatedAt:remoteStamp};
+     if(found)obj.id=found.id;else delete obj.id;
+     await put(store,obj,true);pulled++;
+    }
+   }
+   locals=await all(store);
+   const batch=[];
+   for(const row of locals){
+    const key=row._syncKey||uuid();
+    if(!row._syncKey){row._syncKey=key;row._syncUpdatedAt=row._syncUpdatedAt||new Date().toISOString();await put(store,row,true)}
+    const localStamp=row._syncUpdatedAt||row.updatedAt||row.createdAt||row.at||new Date().toISOString();
+    const remoteRec=remoteByKey.get(key);
+    if(remoteRec?.deleted_at)continue;
+    const remoteStamp=remoteRec?.payload?._syncUpdatedAt||remoteRec?.updated_at||'';
+    if(!remoteRec||Date.parse(localStamp)>Date.parse(remoteStamp||'1970-01-01T00:00:00Z'))batch.push({store_name:store,record_key:key,payload:row,updated_at:localStamp});
+   }
+   for(let i=0;i<batch.length;i+=500){
+    const out=await cloudApi('/api/sync',{method:'POST',body:JSON.stringify({records:batch.slice(i,i+500)})});
+    pushed+=out.saved||0;
+   }
+  }
+  const syncedAt=new Date().toISOString(),displayTime=new Date(syncedAt).toLocaleString();
+  const msg=`Sync complete · ${pushed} uploaded · ${pulled} downloaded · ${checked} cloud records checked.`;
+  const c=cloudConfig();c.lastSync=displayTime;c.lastSyncAt=syncedAt;c.syncStatus='success';c.syncError='';saveCloudProfile(c);
+  if(log)log.textContent=msg+' Last successful sync: '+displayTime;
+  if($('#cloudStatus'))$('#cloudStatus').textContent='SYNCED';
+  if($('#cloudAuthState'))$('#cloudAuthState').textContent='Cloud account connected · automatic sync enabled';
+  if(!options.silent)toast(msg);
+  if(page==='cloud'&&log)log.textContent=msg+' Last successful sync: '+displayTime;
+  await audit('Cloud synchronisation',msg);
+ }catch(e){
+  const c=cloudConfig();c.syncStatus='error';c.syncError=e.message;saveCloudProfile(c);
+  if(log)log.textContent='Sync error: '+e.message;
+  if($('#cloudStatus'))$('#cloudStatus').textContent='SYNC ERROR';
+  if(!options.silent)toast('Cloud sync failed: '+e.message);
+ }finally{cloudSyncInProgress=false}
+}
 window.addEventListener('online',()=>{if(cloudToken())setTimeout(()=>cloudSyncNow(),1200)});
 
 window.saveMotionPreferences=saveMotionPreferences;window.autoBackupSnapshot=autoBackupSnapshot;window.createAutoSnapshot=createAutoSnapshot;window.resetUserPassword=resetUserPassword;window.saveAdminPasswordReset=saveAdminPasswordReset;window.generateMyRecoveryCode=generateMyRecoveryCode;window.forgotPassword=forgotPassword;window.submitForgotPassword=submitForgotPassword;window.finishForgotPassword=finishForgotPassword;window.clearSaleCart=clearSaleCart;window.restoreAutoBackup=restoreAutoBackup;window.stockAdjustModal=stockAdjustModal;window.saveStockAdjustment=saveStockAdjustment;window.cloudRegister=cloudRegister;window.cloudLogin=cloudLogin;window.cloudTest=cloudTest;window.cloudSyncNow=cloudSyncNow;window.cloudSignOut=cloudSignOut;window.go=go;window.toast=toast;window.productModal=productModal;window.editProduct=editProduct;window.saveProduct=saveProduct;window.addCart=addCart;window.changeQty=changeQty;window.checkout=checkout;window.completeSale=completeSale;window.receipt=receipt;window.returnModal=returnModal;window.saveReturn=saveReturn;window.exportProducts=exportProducts;window.exportReorderPlan=exportReorderPlan;window.backup=backup;window.restore=restore;window.saveBusiness=saveBusiness;window.userModal=userModal;window.saveUser=saveUser;window.closeModal=closeModal;window.filterProducts=filterProducts;window.supplierModal=supplierModal;window.saveSupplier=saveSupplier;window.purchaseModal=purchaseModal;window.saveReceipt=saveReceipt;window.expenseModal=expenseModal;window.saveExpense=saveExpense;window.prescriptionModal=prescriptionModal;window.savePrescription=savePrescription;window.controlledModal=controlledModal;window.saveControlled=saveControlled;window.adrModal=adrModal;window.saveADR=saveADR;window.exportLedger=exportLedger;window.branchModal=branchModal;window.saveBranch=saveBranch;window.setBranch=setBranch;window.customerModal=customerModal;window.saveCustomer=saveCustomer;window.customerPaymentModal=customerPaymentModal;window.saveCustomerPayment=saveCustomerPayment;window.supplierPaymentModal=supplierPaymentModal;window.saveSupplierPayment=saveSupplierPayment;window.claimModal=claimModal;window.saveClaim=saveClaim;window.updateClaim=updateClaim;window.saveClaimUpdate=saveClaimUpdate;

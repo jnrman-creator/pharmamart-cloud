@@ -161,16 +161,29 @@ function all(store){return new Promise((res,rej)=>{const r=db.transaction(store)
 const SYNCABLE_STORES=new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','customerPayments','supplierPayments','claims','returns']);
 function stampLocal(store,obj,preserveSyncStamp=false){if(SYNCABLE_STORES.has(store)&&!preserveSyncStamp)obj._syncUpdatedAt=new Date().toISOString();return obj}
 function scheduleAutoBackup(){if(autoBackupTimer)clearTimeout(autoBackupTimer);autoBackupTimer=setTimeout(()=>autoBackupSnapshot().catch(e=>console.warn('Automatic backup skipped:',e)),60000)}
-function put(store,obj,preserveSyncStamp=false){obj=stampLocal(store,obj,preserveSyncStamp);return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).put(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{if(store!=='autoBackups'){scheduleAutoBackup();if(SYNCABLE_STORES.has(store))scheduleCloudSync()}}})}
+function put(store,obj,preserveSyncStamp=false){obj=stampLocal(store,obj,preserveSyncStamp);return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).put(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{if(store!=='autoBackups'){scheduleAutoBackup();if(SYNCABLE_STORES.has(store)&&!preserveSyncStamp)scheduleCloudSync()}}})}
 function add(store,obj){obj=stampLocal(store,obj);return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).add(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{if(store!=='autoBackups'){scheduleAutoBackup();if(SYNCABLE_STORES.has(store))scheduleCloudSync()}}})}
 function deleteRecord(store,id){return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).delete(id);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 function clearStore(store){return new Promise((res,rej)=>{const r=db.transaction(store,'readwrite').objectStore(store).clear();r.onsuccess=res;r.onerror=()=>rej(r.error)})}
 async function audit(action,detail){await add('audit',{action,detail,at:new Date().toISOString(),by:activeUser?.username||'system'})}
 async function postJournal(date,description,reference,lines){
- const debit=lines.reduce((a,l)=>a+Number(l.debit||0),0),credit=lines.reduce((a,l)=>a+Number(l.credit||0),0);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))||Number.isNaN(Date.parse(date+'T00:00:00')))throw Error('A valid journal date is required. No journal was posted.');
+ if(!String(description||'').trim()||!String(reference||'').trim())throw Error('Journal description and reference are required.');
+ if(!Array.isArray(lines)||lines.length<2)throw Error('A journal must contain at least two account lines.');
+ const normalized=lines.map((l,i)=>{
+  const debit=Number(l.debit??0),credit=Number(l.credit??0),account=String(l.account||'').trim();
+  if(!account)throw Error('Journal line '+(i+1)+' is missing an account.');
+  if(!Number.isFinite(debit)||!Number.isFinite(credit)||debit<0||credit<0)throw Error('Journal amounts must be valid non-negative numbers.');
+  if(debit>0&&credit>0)throw Error('A journal line cannot contain both a debit and a credit.');
+  return {...l,account,debit,credit};
+ });
+ const debit=normalized.reduce((a,l)=>a+l.debit,0),credit=normalized.reduce((a,l)=>a+l.credit,0);
+ if(debit<=0||credit<=0)throw Error('A journal must contain a positive debit and credit total.');
  if(Math.abs(debit-credit)>0.009)throw Error('Accounting entry is not balanced. No journal was posted.');
- const entries=await all('journalEntries'),number='JE-'+String(entries.length+1).padStart(7,'0');
- await add('journalEntries',{number,date,description,reference,lines:lines.map(l=>({...l,debit:Number(l.debit||0),credit:Number(l.credit||0)})),total:debit,branchId:activeBranchId(),createdAt:new Date().toISOString()});
+ const entries=await all('journalEntries');
+ const number='JE-'+String(entries.length+1).padStart(7,'0');
+ await add('journalEntries',{number,date,description:String(description).trim(),reference:String(reference).trim(),lines:normalized,total:debit,branchId:activeBranchId(),createdAt:new Date().toISOString()});
+ await audit('Journal posted',number+' · '+String(description).trim()+' · '+money(debit));
 }
 const paymentAccount=m=>({Cash:'Cash on Hand','MTN MoMo':'MTN Mobile Money','Telecel Cash':'Telecel Mobile Money','AirtelTigo Money':'AirtelTigo Money','Card / POS':'Card Clearing','Bank Transfer':'Bank Account',Credit:'Accounts Receivable'})[m]||'Cash on Hand';
 const activeBranchId=()=>Number(localStorage.getItem('pm-active-branch')||'1');

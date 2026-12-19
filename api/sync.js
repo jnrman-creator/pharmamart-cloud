@@ -11,15 +11,18 @@ module.exports = async (req, res) => {
       const store = String(req.query?.store || '');
       if (!STORES.has(store)) return send(res, 400, { error: 'Unknown or unsupported data store.' });
       const since = req.query?.since ? new Date(String(req.query.since)) : null;
+      const rawOffset = Number(req.query?.offset || 0);
+      const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
       const args = [user.organisation_id, user.branch_id, store];
       let filter = '';
       if (since && !Number.isNaN(since.getTime())) { args.push(since.toISOString()); filter = ' and updated_at > $4'; }
+      const limitParam = args.length + 1, offsetParam = args.length + 2;
       const r = await pool.query(
         `select record_key,payload,updated_at,deleted_at from public.sync_records
           where organisation_id=$1 and branch_id=$2 and store_name=$3${filter}
-          order by updated_at asc limit 10000`, args
+          order by updated_at asc,record_key asc limit ${limitParam} offset ${offsetParam}`, [...args,1000,offset]
       );
-      return send(res, 200, { records: r.rows, branch: { id: user.branch_id, name: user.branch_name }, organisationId: user.organisation_id });
+      return send(res, 200, { records: r.rows, nextOffset: r.rows.length === 1000 ? offset + 1000 : null, branch: { id: user.branch_id, name: user.branch_name }, organisationId: user.organisation_id });
     }
     const b = bodyOf(req);
     if (!Array.isArray(b.records) || b.records.length > 500) return send(res, 400, { error: 'Send a records array containing no more than 500 items per request.' });

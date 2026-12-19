@@ -548,9 +548,10 @@ async function cloudLogin(){try{const c=cloudConfig(),organisationSlug=$('#cloud
 function cloudSignOut(){sessionStorage.removeItem('pm-cloud-token');toast('Cloud session ended.');if(page==='cloud')render()}
 async function cloudTest(){try{const d=await cloudApi('/api/health');if(cloudToken())await cloudApi('/api/sync?store=products');if($('#cloudStatus'))$('#cloudStatus').textContent=cloudToken()?'CONNECTED':'API AVAILABLE';toast('Vercel API and Neon database responded successfully.');if($('#cloudAuthState'))$('#cloudAuthState').textContent=d.service+' · '+d.database;}catch(e){toast(e.message)}}
 function uuid(){return crypto.randomUUID?crypto.randomUUID():('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}))}
-let cloudSyncInProgress=false,cloudSyncTimer=null;
+let cloudSyncInProgress=false,cloudSyncRequested=false,cloudSyncTimer=null;
 function scheduleCloudSync(){
- if(!cloudToken()||!navigator.onLine||cloudSyncInProgress)return;
+ if(!cloudToken()||!navigator.onLine)return;
+ if(cloudSyncInProgress){cloudSyncRequested=true;return}
  if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
  cloudSyncTimer=setTimeout(()=>cloudSyncNow({silent:true}),4000);
 }
@@ -611,7 +612,7 @@ async function cloudSyncNow(options={}){
   if(log)log.textContent='Sync error: '+e.message;
   if($('#cloudStatus'))$('#cloudStatus').textContent='SYNC ERROR';
   if(!options.silent)toast('Cloud sync failed: '+e.message);
- }finally{cloudSyncInProgress=false}
+ }finally{cloudSyncInProgress=false;if(cloudSyncRequested){cloudSyncRequested=false;scheduleCloudSync()}}
 }
 window.addEventListener('online',()=>{if(cloudToken())setTimeout(()=>cloudSyncNow(),1200)});
 

@@ -698,6 +698,21 @@ $('#backupBtn').onclick=()=>go('backup');$('#logoutBtn').onclick=logout;$('#moda
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommand()}if(e.key==='F2'&&page==='pos'){e.preventDefault();$('#posSearch')?.focus()}if(e.key==='F4'&&page==='pos'){e.preventDefault();checkout()}});
 
 const CLOUD_STORE_MAP=['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','customerPayments','supplierPayments','claims','returns'];
+function cloudSyncStores(){
+ const role=String(activeUser?.role||'Super Admin').toLowerCase().replace(/[ -]+/g,'_');
+ const map={
+  super_admin:CLOUD_STORE_MAP, manager:CLOUD_STORE_MAP,
+  pharmacist:['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns'],
+  pharmacy_technician:['products','sales','customers','batches','prescriptions','returns'],
+  technician:['products','sales','customers','batches','prescriptions','returns'],
+  cashier:['products','sales','customers','batches','customerPayments','returns'],
+  mart_attendant:['products','sales','customers','batches','returns'],
+  store_keeper:['products','batches','purchases','suppliers','sales'],
+  storekeeper:['products','batches','purchases','suppliers','sales'],
+  accountant:['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims']
+ };
+ return map[role]||[];
+}
 function cloudConfig(){try{return JSON.parse(localStorage.getItem('pm-cloud-config')||'{}')}catch{return {}}}
 function cloudToken(){return sessionStorage.getItem('pm-cloud-token')||''}
 async function cloudGateSubmit(registering){
@@ -754,7 +769,7 @@ async function cloudSyncNow(options={}){
  try{
   let pushed=0,pulled=0,checked=0;
   await syncCloudBranches();
-  for(const store of CLOUD_STORE_MAP){
+  for(const store of cloudSyncStores()){
    let offset=0,remote=[];
    do{
     const remoteData=await cloudApi('/api/sync?store='+encodeURIComponent(store)+'&offset='+offset);

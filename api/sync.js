@@ -6,14 +6,25 @@ const ROLE_STORES = {
   owner: new Set([...STORES]), manager: new Set([...STORES]),
   pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns']),
   technician: new Set(['products','sales','customers','batches','prescriptions','returns']),
-  cashier: new Set(['sales','customers','customerPayments','returns']),
-  mart_attendant: new Set(['products','sales','customers','returns']),
+  cashier: new Set(['products','sales','customers','batches','customerPayments','returns']),
+  mart_attendant: new Set(['products','sales','customers','batches','returns']),
   storekeeper: new Set(['products','batches','purchases','suppliers']),
-  accountant: new Set(['sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims'])
+  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims'])
 };
-function canAccessStore(user, store) {
-  const role = String(user.role || '').toLowerCase().replace(/[ -]+/g, '_');
-  return Boolean(ROLE_STORES[role]?.has(store));
+const READ_ROLE_STORES = {
+  owner: new Set([...STORES]), manager: new Set([...STORES]),
+  pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns']),
+  technician: new Set(['products','sales','customers','batches','prescriptions','returns']),
+  cashier: new Set(['products','sales','customers','batches','customerPayments','returns']),
+  mart_attendant: new Set(['products','sales','customers','batches','returns']),
+  storekeeper: new Set(['products','batches','purchases','suppliers','sales']),
+  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims'])
+};
+function roleKey(user) {
+  return String(user.role || '').toLowerCase().replace(/[ -]+/g, '_');
+}
+function canReadStore(user, store) {
+  return Boolean(READ_ROLE_STORES[roleKey(user)]?.has(store));
 }
 module.exports = async (req, res) => {
   if (!method(req, res, ['GET','POST'])) return;
@@ -23,7 +34,7 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const store = String(req.query?.store || '');
       if (!STORES.has(store)) return send(res, 400, { error: 'Unknown or unsupported data store.' });
-      if (!canAccessStore(user, store)) return send(res, 403, { error: 'Your account role cannot read this data section.' });
+      if (!canReadStore(user, store)) return send(res, 403, { error: 'Your account role cannot read this data section.' });
       const since = req.query?.since ? new Date(String(req.query.since)) : null;
       const rawOffset = Number(req.query?.offset || 0);
       const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
@@ -40,7 +51,7 @@ module.exports = async (req, res) => {
     }
     const b = bodyOf(req);
     if (!Array.isArray(b.records) || b.records.length > 500) return send(res, 400, { error: 'Send a records array containing no more than 500 items per request.' });
-    const allowedStores = ROLE_STORES[String(user.role || '').toLowerCase().replace(/[ -]+/g, '_')] || new Set();
+    const allowedStores = ROLE_STORES[roleKey(user)] || new Set();
     for (const row of b.records) {
       const store = String(row?.store_name || '');
       if (STORES.has(store) && !allowedStores.has(store)) return send(res, 403, { error: 'Your account role cannot write to the ' + store + ' data section.' });

@@ -72,9 +72,10 @@ module.exports = async (req, res) => {
     }
 
     const cashierUser = await pool.query(
-      'select id from public.app_users where organisation_id=$1 and lower(username)=lower($2) and active=true limit 1',
-      [user.organisation_id, cashier]
+      'select u.id from public.app_users u where u.organisation_id=$1 and lower(u.username)=lower($2) and u.active=true and (u.role=\'owner\' or exists (select 1 from public.branch_access a where a.organisation_id=u.organisation_id and a.user_id=u.id and a.branch_id=$3)) limit 1',
+      [user.organisation_id, cashier, targetBranchId]
     );
+    if (!cashierUser.rowCount) return send(res, 403, { error: 'This cashier does not have access to the selected branch. Create or assign the cloud staff account first.' });
     const result = await pool.query(
       `insert into public.cashier_shifts
         (organisation_id, branch_id, cashier_user_id, cashier_username, cashier_name, device_id, local_shift_key,

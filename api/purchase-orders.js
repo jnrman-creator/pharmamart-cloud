@@ -126,7 +126,7 @@ module.exports = async (req, res) => {
         if (order.status !== 'draft') throw Object.assign(new Error('Only draft purchase orders can be marked as ordered.'), { statusCode: 409 });
         nextStatus = 'ordered';
       } else if (action === 'receive') {
-        if (!['ordered','partially_received'].includes(order.status)) throw Object.assign(new Error('Only ordered purchase orders can receive goods.'), { statusCode: 409 });
+        throw Object.assign(new Error('Use the Goods Received workflow to post stock, batches and supplier journals safely.'), { statusCode: 409 });
         const received = body.received;
         if (!Array.isArray(received) || !received.length) throw Object.assign(new Error('Enter the quantities received for this delivery.'), { statusCode: 400 });
         const quantities = new Map(received.map(x => [String(x.lineId), Number(x.quantity)]));

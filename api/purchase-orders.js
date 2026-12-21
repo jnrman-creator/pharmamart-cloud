@@ -121,35 +121,21 @@ module.exports = async (req, res) => {
       const order = found.rows[0];
       const action = String(body.action || '');
       let nextStatus = order.status;
-      let lines = order.lines;
       if (action === 'mark_ordered') {
         if (order.status !== 'draft') throw Object.assign(new Error('Only draft purchase orders can be marked as ordered.'), { statusCode: 409 });
         nextStatus = 'ordered';
       } else if (action === 'receive') {
         throw Object.assign(new Error('Use the Goods Received workflow to post stock, batches and supplier journals safely.'), { statusCode: 409 });
-        const received = body.received;
-        if (!Array.isArray(received) || !received.length) throw Object.assign(new Error('Enter the quantities received for this delivery.'), { statusCode: 400 });
-        const quantities = new Map(received.map(x => [String(x.lineId), Number(x.quantity)]));
-        lines = order.lines.map(line => {
-          if (!quantities.has(String(line.id))) return line;
-          const quantity = quantities.get(String(line.id));
-          if (!Number.isFinite(quantity) || quantity < 0 || line.receivedQuantity + quantity > line.quantity) throw Object.assign(new Error('Received quantity exceeds the outstanding quantity for ' + line.name + '.'), { statusCode: 400 });
-          return { ...line, receivedQuantity: line.receivedQuantity + quantity };
-        });
-        const complete = lines.every(line => line.receivedQuantity >= line.quantity);
-        nextStatus = complete ? 'received' : 'partially_received';
       } else if (action === 'cancel') {
-        if (!['draft','ordered'].includes(order.status) || order.lines.some(line => line.receivedQuantity > 0)) throw Object.assign(new Error('This purchase order cannot be cancelled after goods have been received.'), { statusCode: 409 });
+        if (!['draft','ordered'].includes(order.status) || order.lines.some(line => Number(line.receivedQuantity || 0) > 0)) throw Object.assign(new Error('This purchase order cannot be cancelled after goods have been received.'), { statusCode: 409 });
         nextStatus = 'cancelled';
       } else {
-        throw Object.assign(new Error('Choose mark_ordered, receive or cancel.'), { statusCode: 400 });
+        throw Object.assign(new Error('Choose mark_ordered or cancel. Goods receiving uses the dedicated receipt endpoint.'), { statusCode: 400 });
       }
       const updated = await client.query(
-        `update public.purchase_orders set status=$1,lines=$2::jsonb,
-           received_at=case when $1='received' then coalesce(received_at,now()) else received_at end,
-           updated_by=$3,updated_at=now() where id=$4
-         returning id,status,lines,received_at as "receivedAt",updated_at as "updatedAt"`,
-        [nextStatus,JSON.stringify(lines),user.id,id]
+        `update public.purchase_orders set status=$1,updated_by=$2,updated_at=now() where id=$3
+         returning id,status,updated_at as "updatedAt"`,
+        [nextStatus,user.id,id]
       );
       await client.query(
         `insert into public.audit_events(organisation_id,branch_id,actor_id,event_type,entity_type,entity_id,details)

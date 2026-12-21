@@ -715,7 +715,7 @@ async function cloudGateSubmit(registering){
   setCloudSession(d,profile);
   await syncCloudBranches();
   const users=await all('users');
-  let local=users.find(x=>String(x.username||'').toLowerCase()===String(d.user.username).toLowerCase())||users.find(x=>x.role==='Super Admin')||users[0];
+  let local=users.find(x=>String(x.username||'').toLowerCase()===String(d.user.username).toLowerCase()&&String(x.cloudOrganisationId||'')===String(d.organisation.id));
   if(!local)local={};
   local.name=d.user.fullName||d.user.username;local.username=d.user.username;local.role=({owner:'Super Admin',manager:'Manager',pharmacist:'Pharmacist',technician:'Pharmacy Technician',cashier:'Cashier',mart_attendant:'Mart Attendant',storekeeper:'Store Keeper',accountant:'Accountant'})[d.user.role]||'Cashier';local.status='Active';local.cloudUserId=d.user.id;local.cloudOrganisationId=d.organisation.id;const authorisedBranches=d.branches||[d.branch];local.branchIds=(await all('branches')).filter(b=>authorisedBranches.some(r=>r.id===b.cloudBranchId)).map(b=>b.id);
   if(local.id)await put('users',local);else local.id=await add('users',local);

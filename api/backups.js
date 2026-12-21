@@ -7,9 +7,9 @@ async function ensureTable(pool) {
   await pool.query(`
     create table if not exists public.cloud_backups (
       id bigserial primary key,
-      organisation_id bigint not null,
-      branch_id bigint not null,
-      created_by bigint,
+      organisation_id uuid not null,
+      branch_id uuid not null,
+      created_by uuid,
       label varchar(120) not null default 'Cloud backup',
       record_count integer not null default 0,
       payload jsonb not null,

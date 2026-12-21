@@ -2,6 +2,19 @@ const { getPool } = require('../lib/db');
 const { send, bodyOf, method } = require('../lib/http');
 const { requireUser } = require('../lib/auth');
 const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns']);
+const ROLE_STORES = {
+  owner: new Set([...STORES]), manager: new Set([...STORES]),
+  pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns']),
+  technician: new Set(['products','sales','customers','batches','prescriptions','returns']),
+  cashier: new Set(['sales','customers','customerPayments','returns']),
+  mart_attendant: new Set(['products','sales','customers','returns']),
+  storekeeper: new Set(['products','batches','purchases','suppliers']),
+  accountant: new Set(['sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims'])
+};
+function canAccessStore(user, store) {
+  const role = String(user.role || '').toLowerCase().replace(/[ -]+/g, '_');
+  return Boolean(ROLE_STORES[role]?.has(store));
+}
 module.exports = async (req, res) => {
   if (!method(req, res, ['GET','POST'])) return;
   try {
@@ -10,6 +23,7 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const store = String(req.query?.store || '');
       if (!STORES.has(store)) return send(res, 400, { error: 'Unknown or unsupported data store.' });
+      if (!canAccessStore(user, store)) return send(res, 403, { error: 'Your account role cannot read this data section.' });
       const since = req.query?.since ? new Date(String(req.query.since)) : null;
       const rawOffset = Number(req.query?.offset || 0);
       const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
@@ -26,6 +40,11 @@ module.exports = async (req, res) => {
     }
     const b = bodyOf(req);
     if (!Array.isArray(b.records) || b.records.length > 500) return send(res, 400, { error: 'Send a records array containing no more than 500 items per request.' });
+    const allowedStores = ROLE_STORES[String(user.role || '').toLowerCase().replace(/[ -]+/g, '_')] || new Set();
+    for (const row of b.records) {
+      const store = String(row?.store_name || '');
+      if (STORES.has(store) && !allowedStores.has(store)) return send(res, 403, { error: 'Your account role cannot write to the ' + store + ' data section.' });
+    }
     const client = await pool.connect();
     let saved = 0;
     try {
@@ -36,6 +55,8 @@ module.exports = async (req, res) => {
         if (!STORES.has(store) || !key || key.length > 200 || !row.payload || typeof row.payload !== 'object' || Array.isArray(row.payload)) continue;
         const stamp = row.updated_at && !Number.isNaN(new Date(row.updated_at).getTime()) ? new Date(row.updated_at).toISOString() : new Date().toISOString();
         const deleted = row.deleted_at && !Number.isNaN(new Date(row.deleted_at).getTime()) ? new Date(row.deleted_at).toISOString() : null;
+        const serialized = JSON.stringify(row.payload);
+        if (!serialized || Buffer.byteLength(serialized, 'utf8') > 512 * 1024) return send(res, 413, { error: 'A synchronised record exceeds the 512 KB safety limit.' });
         const r = await client.query(
           `insert into public.sync_records(organisation_id,branch_id,store_name,record_key,payload,updated_at,deleted_at)
            values($1,$2,$3,$4,$5::jsonb,$6,$7)

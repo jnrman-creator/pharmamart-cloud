@@ -479,6 +479,7 @@ async function completeSale(){
   const sales=await all('sales'),receiptNo='PM-'+String(sales.length+1).padStart(6,'0'),reference=$('#payRef').value.trim();
   const sale={receipt:receiptNo,date:today(),at:new Date().toISOString(),branchId:activeBranchId(),items:lines,total,profit,payment:method,paymentBreakdown:payments,amountReceived,change,cashier:activeUser?.username||'owner',shiftId:(await currentCashierShift())?.id||null,reference,status:'completed',transactionId:uuid()};
   const id=await add('sales',sale),cogs=lines.reduce((a,l)=>a+(l.cost*l.qty),0),paymentLines=payments.map(p=>({account:paymentAccount(p.method),debit:p.amount}));
+  if(sale.shiftId){const shift=(await all('sessions')).find(x=>x.id===sale.shiftId&&x.kind==='cashier_shift'&&x.status==='open');if(shift){const shiftSales=(await all('sales')).filter(x=>x.shiftId===shift.id&&x.status==='completed');shift.cashSales=shiftSales.reduce((n,x)=>n+(x.paymentBreakdown||[{method:x.payment,amount:x.total}]).filter(p=>p.method==='Cash').reduce((a,p)=>a+Number(p.amount||0),0),0);shift.nonCashSales={};shiftSales.forEach(x=>(x.paymentBreakdown||[{method:x.payment,amount:x.total}]).filter(p=>p.method!=='Cash').forEach(p=>shift.nonCashSales[p.method]=(shift.nonCashSales[p.method]||0)+Number(p.amount||0)));shift.saleCount=shiftSales.length;shift.expectedCash=Math.round((Number(shift.openingCash||0)+shift.cashSales)*100)/100;await put('sessions',shift);await syncShiftToCloud(shift)}}
   await postJournal(sale.date,'Point of sale '+receiptNo,receiptNo,[...paymentLines,{account:'Sales Revenue',credit:total},{account:'Cost of Goods Sold',debit:cogs},{account:'Inventory',credit:cogs}]);
   await audit('Completed sale',receiptNo+' · '+money(total)+' · '+payments.map(p=>p.method+' '+money(p.amount)).join(' + '));
   cart=[];closeModal();toast('Sale completed. Payment recorded and stock deducted using FEFO batch order.');render();setTimeout(()=>receipt(id),300);
@@ -713,7 +714,7 @@ async function cloudGateSubmit(registering){
   const users=await all('users');
   let local=users.find(x=>String(x.username||'').toLowerCase()===String(d.user.username).toLowerCase())||users.find(x=>x.role==='Super Admin')||users[0];
   if(!local)local={};
-  local.name=d.user.fullName||d.user.username;local.username=d.user.username;local.role=d.user.role==='owner'?'Super Admin':(d.user.role==='manager'?'Manager':'Super Admin');local.status='Active';local.cloudUserId=d.user.id;local.cloudOrganisationId=d.organisation.id;
+  local.name=d.user.fullName||d.user.username;local.username=d.user.username;local.role=({owner:'Super Admin',manager:'Manager',pharmacist:'Pharmacist',technician:'Pharmacy Technician',cashier:'Cashier',mart_attendant:'Mart Attendant',storekeeper:'Store Keeper',accountant:'Accountant'})[d.user.role]||'Cashier';local.status='Active';local.cloudUserId=d.user.id;local.cloudOrganisationId=d.organisation.id;
   if(local.id)await put('users',local);else local.id=await add('users',local);
   activeUser=local;sessionStorage.setItem('pm-auth-user',String(local.id));
   $('#sideUser').textContent=local.name;$('#authGate').style.display='none';resetIdleTimer();nav();await render();

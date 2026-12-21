@@ -56,7 +56,7 @@ module.exports = async (req, res) => {
         const stamp = row.updated_at && !Number.isNaN(new Date(row.updated_at).getTime()) ? new Date(row.updated_at).toISOString() : new Date().toISOString();
         const deleted = row.deleted_at && !Number.isNaN(new Date(row.deleted_at).getTime()) ? new Date(row.deleted_at).toISOString() : null;
         const serialized = JSON.stringify(row.payload);
-        if (!serialized || Buffer.byteLength(serialized, 'utf8') > 512 * 1024) return send(res, 413, { error: 'A synchronised record exceeds the 512 KB safety limit.' });
+        if (!serialized || Buffer.byteLength(serialized, 'utf8') > 512 * 1024) { const error = new Error('A synchronised record exceeds the 512 KB safety limit.'); error.statusCode = 413; throw error; }
         const r = await client.query(
           `insert into public.sync_records(organisation_id,branch_id,store_name,record_key,payload,updated_at,deleted_at)
            values($1,$2,$3,$4,$5::jsonb,$6,$7)
@@ -72,7 +72,7 @@ module.exports = async (req, res) => {
     finally { client.release(); }
     return send(res, 200, { saved, branchId: user.branch_id });
   } catch (e) {
-    const status = /session|sign in|cloud user|branch access/i.test(e.message) ? 401 : 500;
+    const status = e.statusCode || (/session|sign in|cloud user|branch access/i.test(e.message) ? 401 : 500);
     return send(res, status, { error: e.message || 'Cloud synchronisation failed.' });
   }
 };

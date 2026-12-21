@@ -3,7 +3,7 @@ const { send, bodyOf, method } = require('../lib/http');
 const { requireUser } = require('../lib/auth');
 const crypto = require('crypto');
 
-const STORES = ['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns'];
+const STORES = ['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','supplierReconciliations','claims','returns','stockMovements'];
 async function ensureTable(pool) {
   await pool.query(`
     create table if not exists public.cloud_backups (

@@ -1,7 +1,7 @@
 const { getPool } = require('../lib/db');
 const { send, bodyOf, method } = require('../lib/http');
 const { requireUser } = require('../lib/auth');
-const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','claims','returns','stockMovements']);
+const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','supplierReconciliations','claims','returns','stockMovements']);
 const ROLE_STORES = {
   owner: new Set([...STORES]), manager: new Set([...STORES]),
   pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns','stockMovements']),
@@ -9,13 +9,13 @@ const ROLE_STORES = {
   cashier: new Set(['products','sales','customers','batches','customerPayments','returns']),
   mart_attendant: new Set(['products','sales','customers','batches','returns']),
   storekeeper: new Set(['products','batches','purchases','suppliers','stockMovements']),
-  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','claims','stockMovements'])
+  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','supplierReconciliations','claims','stockMovements'])
 };
 let storeConstraintReady;
 async function ensureStockMovementStoreConstraint(pool) {
   if (!storeConstraintReady) {
     storeConstraintReady = pool.query(`DO $m$ BEGIN
-      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.sync_records'::regclass AND conname='sync_records_store_name_check' AND (pg_get_constraintdef(oid) NOT LIKE '%stockMovements%' OR pg_get_constraintdef(oid) NOT LIKE '%supplierInvoices%' OR pg_get_constraintdef(oid) NOT LIKE '%supplierAllocations%')) THEN
+      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.sync_records'::regclass AND conname='sync_records_store_name_check' AND (pg_get_constraintdef(oid) NOT LIKE '%stockMovements%' OR pg_get_constraintdef(oid) NOT LIKE '%supplierInvoices%' OR pg_get_constraintdef(oid) NOT LIKE '%supplierAllocations%' OR pg_get_constraintdef(oid) NOT LIKE '%supplierReconciliations%')) THEN
         ALTER TABLE public.sync_records DROP CONSTRAINT sync_records_store_name_check;
       END IF;
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.sync_records'::regclass AND conname='sync_records_store_name_check') THEN

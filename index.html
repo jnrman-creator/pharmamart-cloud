@@ -293,7 +293,31 @@ async function refreshCloudShiftMonitor(){
 }
 async function currentCashierShift(){const rows=await all('sessions');return rows.filter(x=>x.kind==='cashier_shift'&&x.status==='open'&&x.branchId===activeBranchId()&&x.cashier===(activeUser?.username||'owner')).sort((a,b)=>b.openedAt.localeCompare(a.openedAt))[0]||null}
 async function openCashierShift(){const existing=await currentCashierShift();if(existing){toast('You already have an open shift.');return}const raw=prompt('Enter opening cash float (GHS):','0');if(raw===null)return;const opening=Number(raw);if(!Number.isFinite(opening)||opening<0){toast('Enter a valid opening cash amount.');return}const shift={kind:'cashier_shift',status:'open',cashier:activeUser?.username||'owner',cashierName:activeUser?.name||activeUser?.username||'Owner',branchId:activeBranchId(),openingCash:Math.round(opening*100)/100,openedAt:new Date().toISOString(),openedBy:activeUser?.username||'owner'};shift.id=await add('sessions',shift);await syncShiftToCloud(shift);await audit('Cashier shift opened','Shift '+shift.id+' · Opening float '+money(shift.openingCash));toast('Cashier shift opened.');render()}
-async function closeCashierShift(id){const shift=(await all('sessions')).find(x=>x.id===id&&x.kind==='cashier_shift'&&x.status==='open');if(!shift){toast('Open shift not found.');return}const sales=(await all('sales')).filter(x=>x.shiftId===shift.id&&x.status==='completed');const cashSales=sales.reduce((n,x)=>n+(x.paymentBreakdown||[{method:x.payment,amount:x.total}]).filter(p=>p.method==='Cash').reduce((a,p)=>a+Number(p.amount||0),0),0);const nonCash={};sales.forEach(x=>(x.paymentBreakdown||[{method:x.payment,amount:x.total}]).filter(p=>p.method!=='Cash').forEach(p=>nonCash[p.method]=(nonCash[p.method]||0)+Number(p.amount||0)));const expected=Math.round((Number(shift.openingCash||0)+cashSales)*100)/100;const raw=prompt('Expected cash: '+money(expected)+' - Enter actual cash counted (GHS):',expected.toFixed(2));if(raw===null)return;const counted=Number(raw);if(!Number.isFinite(counted)||counted<0){toast('Enter a valid counted cash amount.');return}shift.status='closed';shift.closedAt=new Date().toISOString();shift.closedBy=activeUser?.username||'owner';shift.cashSales=Math.round(cashSales*100)/100;shift.nonCashSales=nonCash;shift.expectedCash=expected;shift.countedCash=Math.round(counted*100)/100;shift.variance=Math.round((shift.countedCash-expected)*100)/100;shift.saleCount=sales.length;await put('sessions',shift);await syncShiftToCloud(shift);await audit('Cashier shift closed','Shift '+shift.id+' · Expected '+money(expected)+' · Counted '+money(shift.countedCash)+' · Variance '+money(shift.variance));toast('Shift closed. Cash variance: '+money(shift.variance));render()}
+async function closeCashierShift(id){
+ const shift=(await all('sessions')).find(x=>x.id===id&&x.kind==='cashier_shift'&&x.status==='open');
+ if(!shift){toast('Open shift not found.');return}
+ const sales=(await all('sales')).filter(x=>x.shiftId===shift.id&&x.status==='completed'),saleIds=new Set(sales.map(x=>x.id));
+ const refunds=(await all('returns')).filter(x=>x.status==='completed'&&saleIds.has(x.saleId));
+ const cashSales=sales.reduce((n,x)=>n+(x.paymentBreakdown||[{method:x.payment,amount:x.total}]).filter(p=>p.method==='Cash').reduce((a,p)=>a+Number(p.amount||0),0),0);
+ const nonCash={};
+ sales.forEach(x=>(x.paymentBreakdown||[{method:x.payment,amount:x.total}]).filter(p=>p.method!=='Cash').forEach(p=>nonCash[p.method]=(nonCash[p.method]||0)+Number(p.amount||0)));
+ const cashRefunds=refunds.filter(x=>x.refundMethod==='Cash').reduce((n,x)=>n+Number(x.total||0),0),nonCashRefunds={};
+ refunds.filter(x=>x.refundMethod!=='Cash').forEach(x=>nonCashRefunds[x.refundMethod]=(nonCashRefunds[x.refundMethod]||0)+Number(x.total||0));
+ Object.entries(nonCashRefunds).forEach(([method,amount])=>nonCash[method]=(nonCash[method]||0)-amount);
+ nonCash.cashRefunds=Math.round(cashRefunds*100)/100;
+ const expected=Math.round((Number(shift.openingCash||0)+cashSales-cashRefunds)*100)/100;
+ const raw=prompt('Expected cash after cash refunds: '+money(expected)+' - Enter actual cash counted (GHS):',expected.toFixed(2));
+ if(raw===null)return;
+ const counted=Number(raw);
+ if(!Number.isFinite(counted)||counted<0){toast('Enter a valid counted cash amount.');return}
+ shift.status='closed';shift.closedAt=new Date().toISOString();shift.closedBy=activeUser?.username||'owner';
+ shift.cashSales=Math.round(cashSales*100)/100;shift.cashRefunds=Math.round(cashRefunds*100)/100;shift.nonCashSales=nonCash;
+ shift.expectedCash=expected;shift.countedCash=Math.round(counted*100)/100;shift.variance=Math.round((shift.countedCash-expected)*100)/100;
+ shift.saleCount=sales.length;shift.refundCount=refunds.length;
+ await put('sessions',shift);await syncShiftToCloud(shift);
+ await audit('Cashier shift closed','Shift '+shift.id+' · Cash refunds '+money(cashRefunds)+' · Expected '+money(expected)+' · Counted '+money(shift.countedCash)+' · Variance '+money(shift.variance));
+ toast('Shift closed. Cash variance: '+money(shift.variance));render();
+}
 function header(title,sub,action=''){return `<div class="pagehead"><div><div class="eyebrow">PHARMACY & MART OPERATIONS</div><h1>${title}</h1><div class="subtitle">${sub}</div></div><div class="headactions">${action}</div></div>`}
 function kpi(label,value,foot,ic){return `<div class="card"><div class="kpi-top"><span>${label}</span><span class="kpi-icon">${svg(ic)}</span></div><div class="kpi-value">${value}</div><div class="kpi-foot">${foot}</div></div>`}
 async function render(){await ensureBranch();const allBranches=await all('branches'),orgKey=String(cloudConfig().orgId||''),bs=cloudToken()?allBranches.filter(b=>(!b.cloudOrganisationId||String(b.cloudOrganisationId)===orgKey)&&(['Super Admin','Manager'].includes(activeUser?.role)||!Array.isArray(activeUser?.branchIds)||activeUser.branchIds.includes(b.id))):allBranches;const sw=$('#branchSwitch');if(sw){sw.innerHTML=bs.filter(b=>b.status!=='Inactive').map(b=>`<option value="${b.id}" ${b.id===activeBranchId()?'selected':''}>${esc(b.name)}</option>`).join('');sw.onchange=()=>setBranch(sw.value)} $('#crumb').textContent=(groups.flatMap(x=>x[1]).find(x=>x[0]===page)||[])[1]||'Dashboard';const view=$('#view');
@@ -311,25 +335,35 @@ else if(page==='products'){const ps=await all('products');view.innerHTML=header(
 else if(page==='pos'){const [ps,todaysSales,activeShift]=await Promise.all([all('products'),all('sales'),currentCashierShift()]);const mySales=todaysSales.filter(x=>x.date===today()&&x.cashier===(activeUser?.username||'owner'));const myItems=mySales.reduce((n,x)=>n+(x.items||[]).reduce((a,it)=>a+Number(it.qty||0),0),0);const myRevenue=mySales.reduce((n,x)=>n+Number(x.total||0),0);view.innerHTML=header('Point of Sale','Fast checkout · Scan a barcode or search for a product.',`<span class="pill">OFFLINE READY</span><button class="secondary" onclick="go('shifts')">${activeShift?'Shift #'+activeShift.id+' OPEN':'Open cashier shift'}</button>`)+`<div class="grid kpis" style="margin-bottom:15px">${kpi('Your items sold today',myItems.toLocaleString(),'Units in your completed transactions','box')}${kpi('Your sales today',money(myRevenue),mySales.length+' completed receipts','chart')}</div><div class="poslayout"><div class="card"><div class="toolbar"><div class="searchbox">⌕ <input id="posSearch" autofocus placeholder="Search product, barcode or SKU..."></div><select id="posCategory" class="field" style="width:150px"><option value="">All categories</option>${[...new Set(ps.map(p=>p.category))].map(c=>`<option>${esc(c)}</option>`).join('')}</select></div><div class="productgrid" id="posProducts">${posTiles(ps)}</div></div><div class="card"><div class="cardhead"><div><h3>Current bill</h3><p>Walk-in customer · Main Branch</p></div><button class="quiet" onclick="clearSaleCart()">Clear sale</button></div><div id="cartLines">${cartHTML()}</div><div class="totalrow"><span>Subtotal</span><b id="cartSubtotal">${money(cart.reduce((a,x)=>a+x.price*x.qty,0))}</b></div><div class="totalrow"><span>Tax</span><span>Configure in Settings</span></div><div class="totalrow grand"><span>Total</span><span id="cartTotal">${money(cart.reduce((a,x)=>a+x.price*x.qty,0))}</span></div><button class="primary" style="width:100%;height:48px;margin-top:13px" onclick="checkout()">Charge ${money(cart.reduce((a,x)=>a+x.price*x.qty,0))}</button><p class="kpi-foot" style="text-align:center;margin-top:10px">F2 Search · F4 Charge · Transactions are saved locally</p></div></div>`;
 $('#posSearch').addEventListener('input',filterPos);$('#posSearch').addEventListener('keydown',scanPosBarcode);$('#posCategory').addEventListener('change',filterPos)}
 else if(page==='shifts'){
- const [rows,sales]=await Promise.all([all('sessions'),all('sales')]);
+ const [rows,sales,returns]=await Promise.all([all('sessions'),all('sales'),all('returns')]);
  const manager=['Super Admin','Manager'].includes(activeUser?.role);
  const todayKey=today();
  const shifts=rows.filter(x=>x.kind==='cashier_shift'&&x.branchId===activeBranchId()).sort((a,b)=>b.openedAt.localeCompare(a.openedAt));
  const visible=manager?shifts:shifts.filter(x=>x.cashier===(activeUser?.username||'owner'));
  const open=await currentCashierShift();
  const ownSales=open?sales.filter(x=>x.shiftId===open.id&&x.status==='completed'):[];
+  const ownSaleIds=new Set(ownSales.map(x=>x.id)),ownRefunds=returns.filter(x=>x.status==='completed'&&ownSaleIds.has(x.saleId));
  const tender=(items,method)=>items.reduce((n,x)=>n+(x.paymentBreakdown||[{method:x.payment,amount:x.total}]).filter(p=>p.method===method).reduce((a,p)=>a+Number(p.amount||0),0),0);
- const cash=tender(ownSales,'Cash'),ownNonCash=ownSales.reduce((n,x)=>n+x.total,0)-cash,expected=Number(open?.openingCash||0)+cash;
+ const cash=tender(ownSales,'Cash'),cashRefunds=ownRefunds.filter(x=>x.refundMethod==='Cash').reduce((n,x)=>n+Number(x.total||0),0),ownNonCash=ownSales.reduce((n,x)=>n+x.total,0)-cash,expected=Number(open?.openingCash||0)+cash-cashRefunds;
  const todayShifts=visible.filter(x=>String(x.openedAt||'').slice(0,10)===todayKey);
  const todaySales=sales.filter(x=>x.status==='completed'&&x.shiftId&&todayShifts.some(sh=>sh.id===x.shiftId));
  const todayRevenue=todaySales.reduce((n,x)=>n+Number(x.total||0),0);
- const todayCash=tender(todaySales,'Cash');
+ const todaySaleIds=new Set(todaySales.map(x=>x.id)),todayRefunds=returns.filter(x=>x.status==='completed'&&todaySaleIds.has(x.saleId));
+  const todayCash=tender(todaySales,'Cash')-todayRefunds.filter(x=>x.refundMethod==='Cash').reduce((n,x)=>n+Number(x.total||0),0);
  const todayNonCash=todayRevenue-todayCash;
  const openShifts=visible.filter(x=>x.status==='open');
  const performance={};
- todayShifts.forEach(sh=>{const name=sh.cashierName||sh.cashier||'Unknown';const row=performance[name]||(performance[name]={shifts:0,sales:0,revenue:0,cash:0,variance:0,closed:0});row.shifts++;const ss=sales.filter(x=>x.shiftId===sh.id&&x.status==='completed');row.sales+=ss.length;row.revenue+=ss.reduce((n,x)=>n+Number(x.total||0),0);row.cash+=tender(ss,'Cash');if(sh.status==='closed'){row.closed++;row.variance+=Number(sh.variance||0)}});
+ todayShifts.forEach(sh=>{
+   const name=sh.cashierName||sh.cashier||'Unknown',row=performance[name]||(performance[name]={shifts:0,sales:0,revenue:0,cash:0,variance:0,closed:0});
+   row.shifts++;
+   const ss=sales.filter(x=>x.shiftId===sh.id&&x.status==='completed'),ids=new Set(ss.map(x=>x.id));
+   const rr=returns.filter(x=>x.status==='completed'&&ids.has(x.saleId));
+   row.sales+=ss.length;row.revenue+=ss.reduce((n,x)=>n+Number(x.total||0),0)-rr.reduce((n,x)=>n+Number(x.total||0),0);
+   row.cash+=tender(ss,'Cash')-rr.filter(x=>x.refundMethod==='Cash').reduce((n,x)=>n+Number(x.total||0),0);
+   if(sh.status==='closed'){row.closed++;row.variance+=Number(sh.variance||0)}
+  });
  const canClose=sh=>sh.status==='open'&&(manager||sh.cashier===(activeUser?.username||'owner'));
- const shiftRows=visible.slice(0,50).map(sh=>{const ss=sales.filter(x=>x.shiftId===sh.id&&x.status==='completed');const cashTotal=tender(ss,'Cash');const expectedCash=Number(sh.openingCash||0)+cashTotal;return [sh.id,esc(sh.cashierName||sh.cashier),new Date(sh.openedAt).toLocaleString(),sh.closedAt?new Date(sh.closedAt).toLocaleString():'—',esc(sh.status),money(expectedCash),sh.countedCash==null?'—':money(sh.countedCash),sh.variance==null?'—':money(sh.variance),canClose(sh)?'<button class="quiet" onclick="closeCashierShift('+sh.id+')">Close shift</button>':'—']});
+ const shiftRows=visible.slice(0,50).map(sh=>{const ss=sales.filter(x=>x.shiftId===sh.id&&x.status==='completed'),ids=new Set(ss.map(x=>x.id)),rr=returns.filter(x=>x.status==='completed'&&ids.has(x.saleId)),cashTotal=tender(ss,'Cash')-rr.filter(x=>x.refundMethod==='Cash').reduce((n,x)=>n+Number(x.total||0),0),expectedCash=Number(sh.openingCash||0)+cashTotal;return [sh.id,esc(sh.cashierName||sh.cashier),new Date(sh.openedAt).toLocaleString(),sh.closedAt?new Date(sh.closedAt).toLocaleString():'—',esc(sh.status),money(expectedCash),sh.countedCash==null?'—':money(sh.countedCash),sh.variance==null?'—':money(sh.variance),canClose(sh)?'<button class="quiet" onclick="closeCashierShift('+sh.id+')">Close shift</button>':'—']});
  const performanceRows=Object.entries(performance).sort((a,b)=>b[1].revenue-a[1].revenue).map(([name,v])=>[esc(name),v.shifts,v.sales,money(v.revenue),money(v.cash),v.closed?money(v.variance):'Pending']);
  view.innerHTML=header('Cashier shifts',manager?'Monitor cashier activity, daily sales and cash reconciliation across this branch.':'Open your shift, track tender totals and reconcile cash at close.',open?'<button class="primary" onclick="closeCashierShift('+open.id+')">Close my shift</button>':'<button class="primary" onclick="openCashierShift()">＋ Open my shift</button>')+
  (open?'<div class="grid kpis">'+kpi('Opening cash',money(open.openingCash),'Your recorded opening float','wallet')+kpi('Cash tendered',money(cash),ownSales.length+' completed sales','chart')+kpi('Expected drawer',money(expected),'Opening float + cash tender','wallet')+kpi('Non-cash tender',money(ownNonCash),'Electronic/card payments','chart')+'</div>':'<div class="card"><div class="empty"><strong>No open shift</strong>Open your shift and enter the cash float before recording shift-based sales.</div></div>')+

@@ -58,7 +58,7 @@ module.exports = async (req,res) => {
     const supplierInvoice = String(body.supplierInvoice || '').trim().slice(0,120);
     if (!Number.isSafeInteger(purchaseOrderId) || purchaseOrderId < 1) throw bad('A valid purchase order is required.');
     if (!/^[A-Za-z0-9._:-]{8,180}$/.test(idempotencyKey)) throw bad('A valid receipt idempotency key is required.');
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(receiptDate) || Number.isNaN(Date.parse(receiptDate+'T00:00:00'))) throw bad('Enter a valid goods-received date.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(receiptDate) || Number.isNaN(Date.parse(receiptDate+'T00:00:00'))) throw bad('Enter a valid goods-received date.');
     if (!Array.isArray(body.lines) || !body.lines.length || body.lines.length > 300) throw bad('Enter at least one received purchase-order line.');
     const seen = new Set();
     const client = await pool.connect();
@@ -94,7 +94,7 @@ module.exports = async (req,res) => {
         const expiry = String(input.expiry || '').trim();
         if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > outstanding) throw bad('Received quantity for '+source.name+' must be a whole number not exceeding '+outstanding+'.');
         if (!batchNo) throw bad('Enter a supplier batch / lot number for '+source.name+'.');
-        if (expiry && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiry) || Number.isNaN(Date.parse(expiry+'T00:00:00')) || expiry < receiptDate)) throw bad('Enter a valid expiry date on or after the receipt date for '+source.name+'.');
+        if (expiry && (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || Number.isNaN(Date.parse(expiry+'T00:00:00')) || expiry < receiptDate)) throw bad('Enter a valid expiry date on or after the receipt date for '+source.name+'.');
         const unitCost = Number(source.unitCost);
         const taxRate = Number(source.taxRate || 0);
         const subtotal = Number((quantity * unitCost).toFixed(2));

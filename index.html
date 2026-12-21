@@ -272,7 +272,7 @@ function cloudShiftDeviceId(){let id=localStorage.getItem('pm-cloud-shift-device
 async function syncShiftToCloud(shift){
  if(!cloudToken()||!navigator.onLine)return false;
  const cfg=cloudConfig();
- const payload={localShiftKey:cloudShiftDeviceId()+':'+String(shift.id),deviceId:cloudShiftDeviceId(),cashier:shift.cashier||activeUser?.username||'owner',cashierName:shift.cashierName||activeUser?.name||'Owner',status:shift.status,openingCash:Number(shift.openingCash||0),cashSales:Number(shift.cashSales||0),nonCashSales:shift.nonCashSales||{},expectedCash:shift.expectedCash??null,countedCash:shift.countedCash??null,variance:shift.variance??null,saleCount:Number(shift.saleCount||0),openedAt:shift.openedAt,closedAt:shift.closedAt||null,openedBy:shift.openedBy||'',closedBy:shift.closedBy||''};
+ const payload={branchId:cfg.branchId||null,localShiftKey:cloudShiftDeviceId()+':'+String(shift.id),deviceId:cloudShiftDeviceId(),cashier:shift.cashier||activeUser?.username||'owner',cashierName:shift.cashierName||activeUser?.name||'Owner',status:shift.status,openingCash:Number(shift.openingCash||0),cashSales:Number(shift.cashSales||0),nonCashSales:shift.nonCashSales||{},expectedCash:shift.expectedCash??null,countedCash:shift.countedCash??null,variance:shift.variance??null,saleCount:Number(shift.saleCount||0),openedAt:shift.openedAt,closedAt:shift.closedAt||null,openedBy:shift.openedBy||'',closedBy:shift.closedBy||''};
  try{await cloudApi('/api/shifts',{method:'POST',body:JSON.stringify(payload)});return true}catch(e){console.warn('Cashier shift will retry cloud sync:',e.message);return false}
 }
 async function refreshCloudShiftMonitor(){

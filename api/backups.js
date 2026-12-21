@@ -34,8 +34,10 @@ module.exports = async (req, res) => {
       );
       const stores = Object.fromEntries(STORES.map(name => [name, []]));
       for (const row of result.rows) if (Object.prototype.hasOwnProperty.call(stores, row.store_name)) stores[row.store_name].push(row.payload);
-      const recordCount = Object.values(stores).reduce((n, rows) => n + rows.length, 0);
-      const snapshot = { app: 'PharmaMart', version: 1, createdAt: new Date().toISOString(), organisationId: user.organisation_id, branchId: user.branch_id, stores };
+      const shiftsResult = await pool.query('select * from public.cashier_shifts where organisation_id=$1 and branch_id=$2 order by opened_at asc', [user.organisation_id, user.branch_id]);
+      const cashierShifts = shiftsResult.rows;
+      const recordCount = Object.values(stores).reduce((n, rows) => n + rows.length, 0) + cashierShifts.length;
+      const snapshot = { app: 'PharmaMart', version: 1, createdAt: new Date().toISOString(), organisationId: user.organisation_id, branchId: user.branch_id, stores, cashierShifts };
       const saved = await pool.query(
         `insert into public.cloud_backups(organisation_id,branch_id,created_by,label,record_count,payload) values($1,$2,$3,$4,$5,$6::jsonb) returning id,created_at,record_count,label`,
         [user.organisation_id,user.branch_id,user.id,label,recordCount,JSON.stringify(snapshot)]
@@ -51,7 +53,7 @@ module.exports = async (req, res) => {
       );
       if (!result.rowCount) return send(res, 404, { error: 'Cloud backup not found for this branch.' });
       const row = result.rows[0];
-      return send(res, 200, { backup: { id: row.id, createdAt: row.created_at, recordCount: row.record_count, label: row.label, stores: row.payload.stores } });
+      return send(res, 200, { backup: { id: row.id, createdAt: row.created_at, recordCount: row.record_count, label: row.label, stores: row.payload.stores, cashierShifts: row.payload.cashierShifts || [] } });
     }
     const result = await pool.query(
       `select id,created_at,record_count,label from public.cloud_backups where organisation_id=$1 and branch_id=$2 order by created_at desc limit 20`,

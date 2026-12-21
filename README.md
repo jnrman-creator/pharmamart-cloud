@@ -9,7 +9,8 @@ This is the dedicated PharmaMart cloud build. It is isolated from the existing D
 - `api/auth/register.js`: creates a shop organisation, its first branch and the first owner account.
 - `api/auth/login.js`: authenticates a shop owner against the organisation account code.
 - `api/sync.js`: authenticated, organisation- and branch-scoped record sync endpoint with server-enforced staff-role read/write permissions, per-record payload limits, and cloud sync for stock movement history.
-- `api/purchase-orders.js`: branch-scoped cloud purchase-order lifecycle with draft, ordered, partial receipt, full receipt and cancellation statuses, quantity validation, duplicate-reference protection and audit events.
+- `api/purchase-orders.js`: branch-scoped cloud purchase-order planning and order status lifecycle with duplicate-reference protection and audit events. Goods receiving is handled separately so stock and accounting cannot be updated by a status-only action.
+- `api/purchase-order-receipts.js`: transactional, branch-scoped goods-receipt endpoint with idempotency keys, cumulative quantity checks, supplier batch details, cloud product stock updates and receipt recovery lookup.
 - `api/backups.js`: branch-scoped cloud snapshots with SHA-256 integrity verification and retention of the latest 30 snapshots per branch.
 - `lib/`: Neon connection pool, HTTP helpers and HMAC token/password helpers.
 - `db/schema.sql`: database schema already applied to the dedicated Neon project.
@@ -39,10 +40,13 @@ The cloud owner account is separate from the local device owner login. Local sta
 
 ## Current limitations — not production-certified
 
-- Purchasing screen now supports creating multi-line cloud purchase-order drafts and marking/cancelling orders. The order screen clearly separates planning from physical stock receiving.
-- Purchase orders are stored in a dedicated cloud table and are not yet linked to the local POS goods-received stock posting workflow; staff should continue using the existing goods-received workflow for live stock until that integration is completed.
-- Purchase order receiving tracks cumulative received quantities but does not itself increase product stock or post supplier invoices/payments.
-- Sync currently uses per-record last-write-wins timestamps; it does not provide a full conflict-review workflow or atomic posting of pharmacy transactions.
+- Purchasing screen supports multi-line cloud purchase orders, marking orders as ordered, cancellation, and a dedicated **Receive goods** workflow for ordered or partially received orders.
+- Goods receipt is committed transactionally in Neon: the PO is locked, outstanding quantities are checked, the idempotency key is enforced, the PO cumulative received quantities/status are updated, and cloud product stock plus weighted-average cost are updated in the same transaction.
+- The receiving screen captures actual quantities, supplier batch/lot numbers, expiry dates, receipt date and supplier invoice/delivery-note reference. Local IndexedDB applies the returned receipt in one multi-store transaction, creating batch records, GRN/purchase history, stock movement records and a balanced Inventory / Input VAT / Accounts Payable journal.
+- Product catalogue synchronisation is required before PO creation/receipt so the server can safely update the matching cloud product by SKU (or name when SKU is blank). Duplicate or ambiguous cloud product matches are rejected rather than guessed.
+- The server receipt key and a locally persisted pending-receipt key allow a retry or later sign-in to recover the same committed receipt without posting it twice. Concurrent receipts are serialised by the purchase-order row lock and product row locks.
+- Zero-value receipt lines update quantity and batch records but do not create a zero-value journal; they do not create a supplier payable amount.
+- General sync still uses per-record last-write-wins timestamps and does not provide a full conflict-review workflow. Purchase-order goods receipt is a separately transactional exception; authenticated multi-device and failure-recovery tests are still required.
 - Stock movement history is recorded locally, included in local JSON/automatic backups, and now synchronises to the cloud for owner, manager, pharmacist, storekeeper and accountant roles. It remains separate from the cloud backup snapshot payload; use local backup exports for a full movement-history archive.
 - Cloud backups created before SHA-256 checksums were introduced are marked legacy-unverified; new cloud backups are integrity-checked before they are returned for restore.
 - Sync is scoped to the first branch assigned to the cloud login. Branch switching, staff invitations/branch permissions and branch-aware consolidated reporting are not yet implemented in this adapter.

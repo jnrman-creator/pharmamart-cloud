@@ -757,23 +757,24 @@ async function cloudSyncNow(options={}){
     offset=Number(remoteData.nextOffset||0);
    }while(offset>0);
    const remoteByKey=new Map(remote.map(r=>[r.record_key,r]));
-   let locals=await all(store);
+   const localBranchKey=String(activeBranchId());
+   let locals=(await all(store)).filter(x=>x.branchId==null||String(x.branchId)===localBranchKey);
    for(const rec of remote){
     const found=locals.find(x=>x._syncKey===rec.record_key);
     if(rec.deleted_at){if(found)await deleteRecord(store,found.id);continue}
     const remoteStamp=rec.payload?._syncUpdatedAt||rec.updated_at||'';
     const localStamp=found?._syncUpdatedAt||found?.updatedAt||found?.createdAt||'';
     if(!found||Date.parse(remoteStamp)>Date.parse(localStamp||'1970-01-01T00:00:00Z')){
-     const obj={...(rec.payload||{}),_syncKey:rec.record_key,_syncUpdatedAt:remoteStamp};
+     const obj={...(rec.payload||{}),branchId:Number(localBranchKey),_syncKey:rec.record_key,_syncUpdatedAt:remoteStamp};
      if(found)obj.id=found.id;else delete obj.id;
      await put(store,obj,true);pulled++;
     }
    }
-   locals=await all(store);
+   locals=(await all(store)).filter(x=>x.branchId==null||String(x.branchId)===localBranchKey);
    const batch=[];
    for(const row of locals){
     const key=row._syncKey||uuid();
-    if(!row._syncKey){row._syncKey=key;row._syncUpdatedAt=row._syncUpdatedAt||new Date().toISOString();await put(store,row,true)}
+    if(!row._syncKey||row.branchId==null){row._syncKey=key;row.branchId=Number(localBranchKey);row._syncUpdatedAt=row._syncUpdatedAt||new Date().toISOString();await put(store,row,true)}
     const localStamp=row._syncUpdatedAt||row.updatedAt||row.createdAt||row.at||new Date().toISOString();
     const remoteRec=remoteByKey.get(key);
     if(remoteRec?.deleted_at)continue;

@@ -701,7 +701,7 @@ const CLOUD_STORE_MAP=['products','sales','customers','expenses','suppliers','ba
 function cloudSyncStores(){
  const role=String(activeUser?.role||'Super Admin').toLowerCase().replace(/[ -]+/g,'_');
  const map={
-  super_admin:CLOUD_STORE_MAP, manager:CLOUD_STORE_MAP,
+  super_admin:CLOUD_STORE_MAP, owner:CLOUD_STORE_MAP, manager:CLOUD_STORE_MAP,
   pharmacist:['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns'],
   pharmacy_technician:['products','sales','customers','batches','prescriptions','returns'],
   technician:['products','sales','customers','batches','prescriptions','returns'],

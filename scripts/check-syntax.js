@@ -24,6 +24,23 @@ const rootFiles = fs.readdirSync(root, { withFileTypes: true })
   .map(entry => path.join(root, entry.name));
 files.push(...rootFiles);
 
+let failed = false;\n\nconst htmlPath = path.join(root, 'index.html');
+if (fs.existsSync(htmlPath)) {
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const inlineScripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  inlineScripts.forEach((match, index) => {
+    if (match[1].trim()) {
+      try {
+        new vm.Script(match[1], { filename: 'index.html:inline-script-' + (index + 1) });
+        process.stdout.write('PASS index.html inline script ' + (index + 1) + '\\n');
+      } catch (error) {
+        failed = true;
+        process.stderr.write('FAIL index.html inline script ' + (index + 1) + ': ' + error.message + '\\n');
+      }
+    }
+  });
+}
+
 let failed = false;
 for (const file of files.sort()) {
   try {

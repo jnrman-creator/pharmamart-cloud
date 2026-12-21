@@ -1,24 +1,24 @@
 const { getPool } = require('../lib/db');
 const { send, bodyOf, method } = require('../lib/http');
 const { requireUser } = require('../lib/auth');
-const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns']);
+const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns','stockMovements']);
 const ROLE_STORES = {
   owner: new Set([...STORES]), manager: new Set([...STORES]),
-  pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns']),
+  pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns','stockMovements']),
   technician: new Set(['products','sales','customers','batches','prescriptions','returns']),
   cashier: new Set(['products','sales','customers','batches','customerPayments','returns']),
   mart_attendant: new Set(['products','sales','customers','batches','returns']),
-  storekeeper: new Set(['products','batches','purchases','suppliers']),
-  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims'])
+  storekeeper: new Set(['products','batches','purchases','suppliers','stockMovements']),
+  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims','stockMovements'])
 };
 const READ_ROLE_STORES = {
   owner: new Set([...STORES]), manager: new Set([...STORES]),
-  pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns']),
+  pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns','stockMovements']),
   technician: new Set(['products','sales','customers','batches','prescriptions','returns']),
   cashier: new Set(['products','sales','customers','batches','customerPayments','returns']),
   mart_attendant: new Set(['products','sales','customers','batches','returns']),
-  storekeeper: new Set(['products','batches','purchases','suppliers','sales']),
-  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims'])
+  storekeeper: new Set(['products','batches','purchases','suppliers','sales','stockMovements']),
+  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims','stockMovements'])
 };
 function roleKey(user) {
   return String(user.role || '').toLowerCase().replace(/[ -]+/g, '_');

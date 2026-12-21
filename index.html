@@ -818,11 +818,13 @@ async function applyPurchaseOrderReceiptLocally(receipt){
     }
     const existingJournal=loaded.journalEntries.find(x=>String(x.reference||'')===String(receipt.receiptNumber));
     if(!existingJournal){
-     const journalLines=[{account:'Inventory',debit:Number(inventoryDebit.toFixed(2)),credit:0}];
-     if(inputTaxDebit>0)journalLines.push({account:'Input VAT',debit:Number(inputTaxDebit.toFixed(2)),credit:0});
-     journalLines.push({account:'Accounts Payable',debit:0,credit:Number((inventoryDebit+inputTaxDebit).toFixed(2))});
-     const number='JE-'+String(loaded.journalEntries.length+1).padStart(7,'0');
-     tx.objectStore('journalEntries').add({number,date:receipt.receiptDate,description:'Goods received '+receipt.receiptNumber,reference:receipt.receiptNumber,lines:journalLines,total:Number((inventoryDebit+inputTaxDebit).toFixed(2)),branchId,cloudOrganisationId:orgId,_syncKey:'po-receipt:'+receipt.id+':journal',_syncUpdatedAt:now,createdAt:now});
+     if(inventoryDebit+inputTaxDebit>0){
+      const journalLines=[{account:'Inventory',debit:Number(inventoryDebit.toFixed(2)),credit:0}];
+      if(inputTaxDebit>0)journalLines.push({account:'Input VAT',debit:Number(inputTaxDebit.toFixed(2)),credit:0});
+      journalLines.push({account:'Accounts Payable',debit:0,credit:Number((inventoryDebit+inputTaxDebit).toFixed(2))});
+      const number='JE-'+String(loaded.journalEntries.length+1).padStart(7,'0');
+      tx.objectStore('journalEntries').add({number,date:receipt.receiptDate,description:'Goods received '+receipt.receiptNumber,reference:receipt.receiptNumber,lines:journalLines,total:Number((inventoryDebit+inputTaxDebit).toFixed(2)),branchId,cloudOrganisationId:orgId,_syncKey:'po-receipt:'+receipt.id+':journal',_syncUpdatedAt:now,createdAt:now});
+     }
     }
     tx.oncomplete=()=>{if(finished)return;finished=true;scheduleAutoBackup();scheduleCloudSync();resolve({alreadyApplied:false,receiptNumber:receipt.receiptNumber})};
    }catch(error){fail(error)}
@@ -849,7 +851,7 @@ async function recoverPendingPurchaseOrderReceipt(){
  if(!cloudToken()||!navigator.onLine)return;
  let pending;try{pending=JSON.parse(localStorage.getItem('pm-pending-po-receipt')||'null')}catch{}
  if(!pending?.idempotencyKey)return;
- try{const result=await cloudApi('/api/purchase-order-receipts?idempotencyKey='+encodeURIComponent(pending.idempotencyKey));await applyPurchaseOrderReceiptLocally(result.receipt);localStorage.removeItem('pm-pending-po-receipt');await cloudSyncNow({silent:true});toast('A previously submitted goods receipt was recovered and applied.');}
+ try{if(!await cloudSyncNow({silent:true}))return;const result=await cloudApi('/api/purchase-order-receipts?idempotencyKey='+encodeURIComponent(pending.idempotencyKey));await applyPurchaseOrderReceiptLocally(result.receipt);localStorage.removeItem('pm-pending-po-receipt');await cloudSyncNow({silent:true});toast('A previously submitted goods receipt was recovered and applied.');}
  catch(e){if(!/No posted goods receipt exists/i.test(e.message||''))console.warn('Pending purchase-order receipt recovery will retry later:',e.message)}
 }
 async function purchaseModal(){const ps=await all('products'),ss=await all('suppliers');if(!ps.length){toast('Add products before receiving stock.');return}modal('Receive supplier stock',`<div class="formgrid"><div class="formrow full"><label>Supplier</label><select id="rcSupplier" class="field"><option value="">Select supplier</option>${ss.map(x=>`<option>${esc(x.name)}</option>`).join('')}</select></div><div class="formrow full"><label>Product</label><select id="rcProduct" class="field">${ps.map(x=>`<option value="${x.id}">${esc(x.name)} · ${esc(x.sku)}</option>`).join('')}</select></div><div class="formrow"><label>Batch number</label><input id="rcBatch" class="field" placeholder="Supplier batch / lot"></div><div class="formrow"><label>Expiry date</label><input id="rcExpiry" type="date" class="field"></div><div class="formrow"><label>Quantity received</label><input id="rcQty" type="number" min="1" step="1" class="field" value="1"></div><div class="formrow"><label>Unit cost (GHS)</label><input id="rcCost" type="number" min="0" step=".01" class="field"></div><div class="formrow"><label>Purchase date</label><input id="rcDate" type="date" class="field" value="${new Date().toISOString().slice(0,10)}"></div></div><p class="kpi-foot">The received quantity is added to stock and stored as a separate batch. Batch expiry is used for FEFO sales deduction.</p>`,`<button class="secondary" onclick="closeModal()">Cancel</button><button class="primary" onclick="saveReceipt()">Receive stock</button>`)}

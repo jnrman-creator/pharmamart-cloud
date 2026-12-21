@@ -15,7 +15,7 @@ let storeConstraintReady;
 async function ensureStockMovementStoreConstraint(pool) {
   if (!storeConstraintReady) {
     storeConstraintReady = pool.query(`DO $m$ BEGIN
-      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.sync_records'::regclass AND conname='sync_records_store_name_check' AND pg_get_constraintdef(oid) NOT LIKE '%stockMovements%') THEN
+      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.sync_records'::regclass AND conname='sync_records_store_name_check' AND (pg_get_constraintdef(oid) NOT LIKE '%stockMovements%' OR pg_get_constraintdef(oid) NOT LIKE '%supplierInvoices%' OR pg_get_constraintdef(oid) NOT LIKE '%supplierAllocations%')) THEN
         ALTER TABLE public.sync_records DROP CONSTRAINT sync_records_store_name_check;
       END IF;
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.sync_records'::regclass AND conname='sync_records_store_name_check') THEN
@@ -32,7 +32,7 @@ const READ_ROLE_STORES = {
   cashier: new Set(['products','sales','customers','batches','customerPayments','returns']),
   mart_attendant: new Set(['products','sales','customers','batches','returns']),
   storekeeper: new Set(['products','batches','purchases','suppliers','sales','stockMovements']),
-  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims','stockMovements'])
+  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','claims','stockMovements'])
 };
 function roleKey(user) {
   return String(user.role || '').toLowerCase().replace(/[ -]+/g, '_');

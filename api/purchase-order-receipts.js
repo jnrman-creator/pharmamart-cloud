@@ -101,6 +101,30 @@ module.exports = async (req,res) => {
         const tax = Number((subtotal * taxRate / 100).toFixed(2));
         return { lineId, productId:String(source.id), sku:String(source.sku || ''), name:String(source.name), quantity, batchNo, expiry, unitCost, taxRate, subtotal, tax, total:Number((subtotal+tax).toFixed(2)) };
       });
+      for (const line of receiptLines) {
+        const productRows = await client.query(
+          `select record_key,payload from public.sync_records
+            where organisation_id=$1 and branch_id=$2 and store_name='products'
+              and (($3 <> '' and lower(coalesce(payload->>'sku',''))=lower($3))
+                or ($3 = '' and lower(coalesce(payload->>'name',''))=lower($4)))
+            order by updated_at desc limit 2 for update`,
+          [user.organisation_id,user.branch_id,line.sku,line.name]
+        );
+        if (productRows.rowCount !== 1) throw bad(productRows.rowCount ? 'More than one cloud product matches '+line.name+'. Resolve duplicate SKUs before receiving.' : 'Product '+line.name+' is not synchronised to the cloud yet. Sync the product catalogue and retry.',409);
+        const productRow = productRows.rows[0], product = productRow.payload || {};
+        const oldStock = Math.max(0,Number(product.stock || 0)), oldCost = Math.max(0,Number(product.cost || 0));
+        const stockAfter = oldStock + line.quantity;
+        const averageCostAfter = stockAfter > 0 ? Number(((oldStock*oldCost+line.subtotal)/stockAfter).toFixed(4)) : line.unitCost;
+        const stamp = new Date().toISOString();
+        const updatedProduct = {...product,stock:stockAfter,cost:averageCostAfter,_syncUpdatedAt:stamp};
+        await client.query(
+          `update public.sync_records set payload=$1::jsonb,updated_at=$2
+            where organisation_id=$3 and branch_id=$4 and store_name='products' and record_key=$5`,
+          [JSON.stringify(updatedProduct),stamp,user.organisation_id,user.branch_id,productRow.record_key]
+        );
+        line.stockAfter = stockAfter;
+        line.averageCostAfter = averageCostAfter;
+      }
       const subtotal = Number(receiptLines.reduce((sum,line)=>sum+line.subtotal,0).toFixed(2));
       const taxTotal = Number(receiptLines.reduce((sum,line)=>sum+line.tax,0).toFixed(2));
       const total = Number((subtotal+taxTotal).toFixed(2));

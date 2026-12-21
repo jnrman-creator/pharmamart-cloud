@@ -24,7 +24,7 @@ create table if not exists public.branch_access (
 );
 create table if not exists public.sync_records (
   organisation_id uuid not null references public.organisations(id) on delete cascade, branch_id uuid not null,
-  store_name text not null check (store_name in ('products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns')),
+  store_name text not null check (store_name in ('products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns','stockMovements')),
   record_key text not null, payload jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now(), deleted_at timestamptz,
   primary key (organisation_id, branch_id, store_name, record_key),
   foreign key (organisation_id, branch_id) references public.branches(organisation_id, id) on delete cascade

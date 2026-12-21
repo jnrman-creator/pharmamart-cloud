@@ -160,7 +160,7 @@ function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(D
 function allRaw(store){return new Promise((res,rej)=>{const r=db.transaction(store).objectStore(store).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function all(store){return allRaw(store).then(rows=>{if(!SYNCABLE_STORES.has(store)||!activeUser||activeUser.role==='Super Admin')return rows;const branch=String(activeBranchId());return rows.filter(row=>row.branchId==null||String(row.branchId)===branch)})}
 async function recordStockMovement(movement){return add('stockMovements',{...movement,branchId:movement.branchId??activeBranchId(),at:new Date().toISOString(),by:activeUser?.username||'system'})}
-const SYNCABLE_STORES=new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','customerPayments','supplierPayments','claims','returns']);
+const SYNCABLE_STORES=new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','customerPayments','supplierPayments','claims','returns','stockMovements']);
 function stampLocal(store,obj,preserveSyncStamp=false){if(SYNCABLE_STORES.has(store)&&!preserveSyncStamp){obj._syncUpdatedAt=new Date().toISOString();if(obj.branchId==null&&typeof activeBranchId==='function')obj.branchId=activeBranchId();if(cloudToken()&&obj.cloudOrganisationId==null)obj.cloudOrganisationId=cloudConfig().orgId||null}return obj}
 function scheduleAutoBackup(){if(autoBackupTimer)clearTimeout(autoBackupTimer);autoBackupTimer=setTimeout(()=>autoBackupSnapshot().catch(e=>console.warn('Automatic backup skipped:',e)),60000)}
 function put(store,obj,preserveSyncStamp=false){obj=stampLocal(store,obj,preserveSyncStamp);return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const r=tx.objectStore(store).put(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{if(store!=='autoBackups'){scheduleAutoBackup();if(SYNCABLE_STORES.has(store)&&!preserveSyncStamp)scheduleCloudSync()}}})}
@@ -788,19 +788,19 @@ $('#openCommand').onclick=openCommand;$('#newBtn').onclick=()=>modal('Create new
 $('#backupBtn').onclick=()=>go('backup');$('#logoutBtn').onclick=logout;$('#modalClose').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommand()}if(e.key==='F2'&&page==='pos'){e.preventDefault();$('#posSearch')?.focus()}if(e.key==='F4'&&page==='pos'){e.preventDefault();checkout()}});
 
-const CLOUD_STORE_MAP=['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','customerPayments','supplierPayments','claims','returns'];
+const CLOUD_STORE_MAP=['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','customerPayments','supplierPayments','claims','returns','stockMovements'];
 function cloudSyncStores(){
  const role=String(activeUser?.role||'Super Admin').toLowerCase().replace(/[ -]+/g,'_');
  const map={
   super_admin:CLOUD_STORE_MAP, owner:CLOUD_STORE_MAP, manager:CLOUD_STORE_MAP,
-  pharmacist:['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns'],
+  pharmacist:['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns','stockMovements'],
   pharmacy_technician:['products','sales','customers','batches','prescriptions','returns'],
   technician:['products','sales','customers','batches','prescriptions','returns'],
   cashier:['products','sales','customers','batches','customerPayments','returns'],
   mart_attendant:['products','sales','customers','batches','returns'],
-  store_keeper:['products','batches','purchases','suppliers','sales'],
-  storekeeper:['products','batches','purchases','suppliers','sales'],
-  accountant:['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims']
+  store_keeper:['products','batches','purchases','suppliers','sales','stockMovements'],
+  storekeeper:['products','batches','purchases','suppliers','sales','stockMovements'],
+  accountant:['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims','stockMovements']
  };
  return map[role]||[];
 }

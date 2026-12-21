@@ -1,6 +1,7 @@
 const { getPool } = require('../lib/db');
 const { send, bodyOf, method } = require('../lib/http');
 const { requireUser } = require('../lib/auth');
+const { handlePurchaseOrderReceipt } = require('../lib/purchase-order-receipts');
 
 const WRITE_ROLES = new Set(['owner', 'manager', 'storekeeper', 'accountant']);
 const READ_ROLES = new Set([...WRITE_ROLES, 'pharmacist']);
@@ -64,6 +65,8 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && !READ_ROLES.has(user.role)) return send(res, 403, { error: 'Your role cannot view purchase orders.' });
     if (req.method !== 'GET' && !WRITE_ROLES.has(user.role)) return send(res, 403, { error: 'Your role cannot manage purchase orders.' });
     const pool = getPool();
+    if (req.method === 'GET' && req.query?.idempotencyKey) return handlePurchaseOrderReceipt(req,res,user,pool);
+    if (req.method === 'POST' && bodyOf(req).action === 'receive') return handlePurchaseOrderReceipt(req,res,user,pool);
     await ensureTable(pool);
 
     if (req.method === 'GET') {

@@ -11,7 +11,7 @@ const ROLE_STORES = {
   storekeeper: new Set(['products','batches','purchases','suppliers','stockMovements']),
   accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims','stockMovements'])
 };
-const READ_ROLE_STORES = {
+let storeConstraintReady;\nasync function ensureStockMovementStoreConstraint(pool) {\n  if (!storeConstraintReady) {\n    storeConstraintReady = pool.query(`do $ begin\n      if exists (select 1 from pg_constraint where conrelid='public.sync_records'::regclass and conname='sync_records_store_name_check' and pg_get_constraintdef(oid) not like '%stockMovements%') then\n        alter table public.sync_records drop constraint sync_records_store_name_check;\n      end if;\n      if not exists (select 1 from pg_constraint where conrelid='public.sync_records'::regclass and conname='sync_records_store_name_check') then\n        alter table public.sync_records add constraint sync_records_store_name_check check (store_name in ('products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns','stockMovements'));\n      end if;\n    end $`).catch(error => { storeConstraintReady = null; throw error; });\n  }\n  return storeConstraintReady;\n}\nconst READ_ROLE_STORES = {
   owner: new Set([...STORES]), manager: new Set([...STORES]),
   pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns','stockMovements']),
   technician: new Set(['products','sales','customers','batches','prescriptions','returns']),

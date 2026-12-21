@@ -9,7 +9,7 @@ module.exports = async (req, res) => {
     const pool = getPool();
 
     if (req.method === 'GET') {
-      const ownerScope = ['owner', 'manager'].includes(user.role);
+      const ownerScope = user.role === 'owner';
       const result = await pool.query(
         `select s.id, s.branch_id as "branchId", b.name as "branchName",
                 s.cashier_username as cashier, s.cashier_name as "cashierName",
@@ -52,7 +52,7 @@ module.exports = async (req, res) => {
     const variance = b.variance == null ? null : Number(b.variance);
     const saleCount = Number.isSafeInteger(Number(b.saleCount)) && Number(b.saleCount) >= 0 ? Number(b.saleCount) : 0;
     const nonCash = b.nonCashSales && typeof b.nonCashSales === 'object' && !Array.isArray(b.nonCashSales) ? b.nonCashSales : {};
-    const deviceId = String(b.deviceId || '').slice(0, 120);
+    const deviceId = String(b.deviceId || '').slice(0, 120);\n    let targetBranchId = user.branch_id;\n    if (user.role === 'owner' && b.branchId) {\n      const branchCheck = await pool.query('select id from public.branches where organisation_id=$1 and id=$2 and active=true', [user.organisation_id, b.branchId]);\n      if (!branchCheck.rowCount) return send(res, 400, { error: 'Selected branch does not belong to this shop account.' });\n      targetBranchId = branchCheck.rows[0].id;\n    }\n    if (user.role === 'cashier' && cashier.toLowerCase() !== user.username.toLowerCase()) return send(res, 403, { error: 'Cashiers can only synchronise their own shifts.' });
 
     const result = await pool.query(
       `insert into public.cashier_shifts
@@ -72,7 +72,7 @@ module.exports = async (req, res) => {
          closed_by=coalesce(public.cashier_shifts.closed_by,excluded.closed_by),
          last_synced_at=now()
        returning id, branch_id as "branchId", cashier_username as cashier, cashier_name as "cashierName", status, opened_at as "openedAt", closed_at as "closedAt"`,
-      [user.organisation_id, user.branch_id, cashier, cashierName, deviceId || null, key, status,
+      [user.organisation_id, targetBranchId, cashier, cashierName, deviceId || null, key, status,
        openingCash, cashSales, JSON.stringify(nonCash), expectedCash, countedCash, variance, saleCount,
        openedAt, closedAt, String(b.openedBy || cashier).slice(0, 80), String(b.closedBy || '').slice(0, 80) || null]
     );

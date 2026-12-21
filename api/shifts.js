@@ -63,7 +63,7 @@ module.exports = async (req, res) => {
        on conflict (organisation_id, branch_id, local_shift_key) do update set
          cashier_name=excluded.cashier_name, device_id=excluded.device_id,
          status=case when public.cashier_shifts.status='closed' then 'closed' else excluded.status end,
-         cash_sales=excluded.cash_sales, non_cash_sales=excluded.non_cash_sales,
+         cash_sales=case when public.cashier_shifts.status='closed' and excluded.status='open' then public.cashier_shifts.cash_sales else excluded.cash_sales end, non_cash_sales=case when public.cashier_shifts.status='closed' and excluded.status='open' then public.cashier_shifts.non_cash_sales else excluded.non_cash_sales end,
          expected_cash=coalesce(excluded.expected_cash,public.cashier_shifts.expected_cash),
          counted_cash=coalesce(excluded.counted_cash,public.cashier_shifts.counted_cash),
          variance=coalesce(excluded.variance,public.cashier_shifts.variance),

@@ -30,6 +30,53 @@ create table if not exists public.sync_records (
   foreign key (organisation_id, branch_id) references public.branches(organisation_id, id) on delete cascade
 );
 create index if not exists sync_records_branch_store_updated_idx on public.sync_records (organisation_id, branch_id, store_name, updated_at);
+create table if not exists public.purchase_orders (
+  id bigserial primary key,
+  organisation_id uuid not null references public.organisations(id) on delete cascade,
+  branch_id uuid not null,
+  supplier_key text not null,
+  supplier_name text not null,
+  supplier_reference text,
+  external_key text not null,
+  status text not null default 'draft' check (status in ('draft','ordered','partially_received','received','cancelled')),
+  currency_code text not null default 'GHS',
+  notes text not null default '',
+  lines jsonb not null default '[]'::jsonb,
+  subtotal numeric(14,2) not null default 0,
+  tax_total numeric(14,2) not null default 0,
+  total numeric(14,2) not null default 0,
+  received_at timestamptz,
+  created_by uuid,
+  updated_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (organisation_id, branch_id, external_key),
+  foreign key (organisation_id, branch_id) references public.branches(organisation_id,id) on delete cascade
+);
+create index if not exists purchase_orders_branch_updated_idx on public.purchase_orders(organisation_id,branch_id,updated_at desc);
+
+create table if not exists public.purchase_order_receipts (
+  id uuid primary key default gen_random_uuid(),
+  organisation_id uuid not null references public.organisations(id) on delete cascade,
+  branch_id uuid not null,
+  purchase_order_id bigint not null references public.purchase_orders(id) on delete restrict,
+  idempotency_key text not null,
+  receipt_number text not null,
+  receipt_date date not null,
+  supplier_invoice text not null default '',
+  supplier_name text not null,
+  subtotal numeric(14,2) not null,
+  tax_total numeric(14,2) not null,
+  total numeric(14,2) not null,
+  lines jsonb not null,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  unique (organisation_id, branch_id, idempotency_key),
+  unique (organisation_id, branch_id, receipt_number),
+  foreign key (organisation_id, branch_id) references public.branches(organisation_id,id) on delete cascade
+);
+create index if not exists po_receipts_order_idx on public.purchase_order_receipts(organisation_id,branch_id,purchase_order_id,created_at desc);
+
 create table if not exists public.audit_events (
   id uuid primary key default gen_random_uuid(), organisation_id uuid not null references public.organisations(id) on delete cascade,
   branch_id uuid, actor_id uuid, event_type text not null, entity_type text, entity_id text, details jsonb not null default '{}'::jsonb,

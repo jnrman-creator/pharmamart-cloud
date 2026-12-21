@@ -700,7 +700,7 @@ function purchaseOrderLineHTML(products){
  const options=products.map(p=>'<option value="'+Number(p.id)+'">'+esc(p.name)+' · '+esc(p.sku||'')+'</option>').join('');
  return '<div class="formgrid po-line" style="grid-template-columns:minmax(180px,2fr) 1fr 1fr;gap:8px;margin:8px 0"><div class="formrow"><label>Product</label><select class="field po-product">'+options+'</select></div><div class="formrow"><label>Qty</label><input class="field po-qty" type="number" min="1" step="1" value="1"></div><div class="formrow"><label>Unit cost (GHS)</label><input class="field po-cost" type="number" min="0" step=".01" value="0"></div></div>';
 }
-async async function purchaseOrderModal(){
+async function purchaseOrderModal(){
  if(!cloudToken()){toast('Sign in to the cloud shop account to create a purchase order.');return}
  const [suppliers,products]=await Promise.all([all('suppliers'),all('products')]);
  if(!suppliers.length||!products.length){toast('Add at least one supplier and one product before creating a purchase order.');return}

@@ -1,6 +1,6 @@
-# PharmaMart — Vercel + Neon cloud foundation
+# DESTHER PHARMACY — Vercel + Neon cloud foundation
 
-This is the dedicated PharmaMart cloud build. It is isolated from the existing DESTHER Vercel project and Neon database.
+This is the dedicated DESTHER PHARMACY cloud build. It is isolated from the existing DESTHER Vercel project and Neon database.
 
 ## Architecture
 
@@ -12,6 +12,7 @@ This is the dedicated PharmaMart cloud build. It is isolated from the existing D
 - `api/purchase-orders.js`: branch-scoped cloud purchase-order planning and order status lifecycle with duplicate-reference protection and audit events. Goods receiving is handled separately so stock and accounting cannot be updated by a status-only action.
 - `lib/purchase-order-receipts.js`: transactional goods-receipt handler routed through `api/purchase-orders.js`, with idempotency keys, cumulative quantity checks, supplier batch details, cloud product stock updates and receipt recovery lookup. Keeping it in the shared library avoids exceeding Vercel Hobby's 12-function deployment limit.
 - Supplier invoice management is stored in the synced `supplierInvoices` and `supplierAllocations` stores. It supports invoice registration, partial and multi-invoice payment allocations, supplier credit notes and printable chronological statements. Supplier payments and credits post balanced Accounts Payable journals; invoice registration does not re-post goods-receipt journals.
+- Supplier reconciliation and accounts-payable ageing are provided in the Supplier Payments workspace: current, 1–30, 31–60, 61–90 and over-90-day ageing; overdue invoice alerts; 7/14/30-day payment forecasts; supplier balance summaries; and statement-to-ledger comparisons saved with a reconciliation result. Supplier reconciliation snapshots sync by branch in `supplierReconciliations`.
 - `api/backups.js`: branch-scoped cloud snapshots with SHA-256 integrity verification and retention of the latest 30 snapshots per branch.
 - `lib/`: Neon connection pool, HTTP helpers and HMAC token/password helpers.
 - `db/schema.sql`: database schema already applied to the dedicated Neon project.
@@ -43,7 +44,7 @@ The cloud owner account is separate from the local device owner login. Local sta
 
 - Purchasing screen supports multi-line cloud purchase orders, marking orders as ordered, cancellation, and a dedicated **Receive goods** workflow for ordered or partially received orders.
 - Supplier invoice register supports duplicate supplier/invoice-number protection, due dates, optional GRN links, partial allocations, one payment across multiple invoices, over-allocation checks, credit notes against individual invoices, and printable supplier statements. These records sync by branch for owners, managers and accountants. Credit notes reduce Accounts Payable and credit Purchase Returns / Supplier Credits; physical stock returns remain a separate stock workflow.
-- Supplier invoices are document-register entries only: they do not create a second payable journal when the goods receipt has already posted Inventory / Accounts Payable. Register each supplier document once, and link it to the relevant GRN where applicable.
+- Supplier invoices are document-register entries only: they do not create a second payable journal when the goods receipt has already posted Inventory / Accounts Payable. Supplier invoice, allocation and reconciliation records are included in the local export and automatic snapshots. Register each supplier document once, and link it to the relevant GRN where applicable.
 - Goods receipt is committed transactionally in Neon: the PO is locked, outstanding quantities are checked, the idempotency key is enforced, the PO cumulative received quantities/status are updated, and cloud product stock plus weighted-average cost are updated in the same transaction.
 - The receiving screen captures actual quantities, supplier batch/lot numbers, expiry dates, receipt date and supplier invoice/delivery-note reference. Local IndexedDB applies the returned receipt in one multi-store transaction, creating batch records, GRN/purchase history, stock movement records and a balanced Inventory / Input VAT / Accounts Payable journal.
 - Product catalogue synchronisation is required before PO creation/receipt so the server can safely update the matching cloud product by SKU (or name when SKU is blank). Duplicate or ambiguous cloud product matches are rejected rather than guessed.

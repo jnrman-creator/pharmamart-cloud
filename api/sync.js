@@ -19,7 +19,7 @@ async function ensureStockMovementStoreConstraint(pool) {
         ALTER TABLE public.sync_records DROP CONSTRAINT sync_records_store_name_check;
       END IF;
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.sync_records'::regclass AND conname='sync_records_store_name_check') THEN
-        ALTER TABLE public.sync_records ADD CONSTRAINT sync_records_store_name_check CHECK (store_name IN ('products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','claims','returns','stockMovements'));
+        ALTER TABLE public.sync_records ADD CONSTRAINT sync_records_store_name_check CHECK (store_name IN ('products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','supplierReconciliations','claims','returns','stockMovements'));
       END IF;
     END $m$`).catch(error => { storeConstraintReady = null; throw error; });
   }
@@ -45,6 +45,7 @@ module.exports = async (req, res) => {
   try {
     const user = await requireUser(req);
     const pool = getPool();
+    await ensureStockMovementStoreConstraint(pool);
     if (req.method === 'GET') {
       const store = String(req.query?.store || '');
       if (!STORES.has(store)) return send(res, 400, { error: 'Unknown or unsupported data store.' });

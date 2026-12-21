@@ -33,10 +33,24 @@ async function ensureTable(pool) {
 function bad(message, statusCode=400) { return Object.assign(new Error(message), { statusCode }); }
 
 module.exports = async (req,res) => {
-  if (!method(req,res,['POST'])) return;
+  if (!method(req,res,['GET','POST'])) return;
   try {
     const user = await requireUser(req);
     if (!WRITE_ROLES.has(user.role)) return send(res,403,{error:'Your role cannot receive purchase orders.'});
+    const pool = getPool();
+    await ensureTable(pool);
+    if (req.method === 'GET') {
+      const key = String(req.query?.idempotencyKey || '').trim();
+      if (!/^[A-Za-z0-9._:-]{8,180}$/.test(key)) throw bad('A valid receipt idempotency key is required.');
+      const found = await pool.query(
+        `select id,receipt_number as "receiptNumber",purchase_order_id as "purchaseOrderId",receipt_date as "receiptDate",
+                supplier_invoice as "supplierInvoice",supplier_name as "supplierName",subtotal,tax_total as "taxTotal",total,lines,created_at as "createdAt"
+           from public.purchase_order_receipts where organisation_id=$1 and branch_id=$2 and idempotency_key=$3`,
+        [user.organisation_id,user.branch_id,key]
+      );
+      if (!found.rowCount) return send(res,404,{error:'No posted goods receipt exists for that pending key.'});
+      return send(res,200,{receipt:found.rows[0],alreadyProcessed:true});
+    }
     const body = bodyOf(req);
     const purchaseOrderId = Number(body.purchaseOrderId);
     const idempotencyKey = String(body.idempotencyKey || '').trim();
@@ -47,8 +61,6 @@ module.exports = async (req,res) => {
     if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(receiptDate) || Number.isNaN(Date.parse(receiptDate+'T00:00:00'))) throw bad('Enter a valid goods-received date.');
     if (!Array.isArray(body.lines) || !body.lines.length || body.lines.length > 300) throw bad('Enter at least one received purchase-order line.');
     const seen = new Set();
-    const pool = getPool();
-    await ensureTable(pool);
     const client = await pool.connect();
     try {
       await client.query('begin');

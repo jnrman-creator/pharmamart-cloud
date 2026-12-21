@@ -79,6 +79,13 @@ module.exports = async (req,res) => {
         [purchaseOrderId,user.organisation_id,user.branch_id]
       );
       if (!found.rowCount) throw bad('Purchase order not found for this branch.',404);
+      const duplicateAfterLock = await client.query(
+        `select id,receipt_number as "receiptNumber",purchase_order_id as "purchaseOrderId",receipt_date as "receiptDate",
+                supplier_invoice as "supplierInvoice",supplier_name as "supplierName",subtotal,tax_total as "taxTotal",total,lines,created_at as "createdAt"
+           from public.purchase_order_receipts where organisation_id=$1 and branch_id=$2 and idempotency_key=$3`,
+        [user.organisation_id,user.branch_id,idempotencyKey]
+      );
+      if (duplicateAfterLock.rowCount) { await client.query('commit'); return send(res,200,{receipt:duplicateAfterLock.rows[0],alreadyProcessed:true}); }
       const order = found.rows[0];
       if (!['ordered','partially_received'].includes(order.status)) throw bad('Only an ordered purchase order can receive stock. Draft, cancelled or fully received orders cannot be posted.',409);
       const orderLines = Array.isArray(order.lines) ? order.lines : [];

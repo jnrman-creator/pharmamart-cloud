@@ -32,7 +32,7 @@ const READ_ROLE_STORES = {
   cashier: new Set(['products','sales','customers','batches','customerPayments','returns']),
   mart_attendant: new Set(['products','sales','customers','batches','returns']),
   storekeeper: new Set(['products','batches','purchases','suppliers','sales','stockMovements']),
-  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','claims','stockMovements'])
+  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','supplierReconciliations','claims','stockMovements'])
 };
 function roleKey(user) {
   return String(user.role || '').toLowerCase().replace(/[ -]+/g, '_');

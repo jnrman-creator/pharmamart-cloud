@@ -747,9 +747,9 @@ async function loadPurchaseOrderPanel(){
   (rows.length?table(['Order','Supplier','Status','Lines','Total','Updated','Actions'],rows.map(o=>[
    esc(o.externalKey),esc(o.supplierName),'<span class="pill">'+esc(statusLabel[o.status]||o.status)+'</span>',
    Array.isArray(o.lines)?o.lines.length:0,money(Number(o.total||0)),o.updatedAt?new Date(o.updatedAt).toLocaleDateString():'—',
-   o.status==='draft'?'<button class="quiet" onclick="updatePurchaseOrder('+Number(o.id)+',\\'mark_ordered\\')">Mark ordered</button> <button class="quiet" onclick="updatePurchaseOrder('+Number(o.id)+',\\'cancel\\')">Cancel</button>':(['ordered','partially_received'].includes(o.status)?'<button class="quiet" onclick="receivePurchaseOrderModal('+Number(o.id)+')">Receive goods</button>'+(o.status==='ordered'?' <button class="quiet" onclick="updatePurchaseOrder('+Number(o.id)+',\\'cancel\\')">Cancel</button>':''):'—')
+   o.status==='draft'?'<button class="quiet" onclick="updatePurchaseOrder('+Number(o.id)+',\'mark_ordered\')">Mark ordered</button> <button class="quiet" onclick="updatePurchaseOrder('+Number(o.id)+',\'cancel\')">Cancel</button>':(['ordered','partially_received'].includes(o.status)?'<button class="quiet" onclick="receivePurchaseOrderModal('+Number(o.id)+')">Receive goods</button>'+(o.status==='ordered'?' <button class="quiet" onclick="updatePurchaseOrder('+Number(o.id)+',\'cancel\')">Cancel</button>':''):'—')
   ])):'<div class="empty"><strong>No cloud purchase orders yet</strong>Create a draft order to plan supplier purchases before stock arrives.</div>')+
-  '<p class="kpi-foot">Important: purchase order receipt tracking is not yet linked to batch stock posting or supplier payable journals. Continue using Receive stock for actual deliveries.</p>';
+  '<p class="kpi-foot">Goods receipts now post batch quantities, weighted-average product cost, inventory value and Accounts Payable. Duplicate submissions are protected by a server-side idempotency key.</p>';
  }catch(e){panel.innerHTML='<div class="empty">Cloud purchase orders could not be loaded: '+esc(e.message)+'. Check your cloud connection and role permissions.</div>'}
 }
 function receivePurchaseOrderLineHTML(line){

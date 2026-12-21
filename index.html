@@ -780,6 +780,8 @@ async function cloudSyncNow(options={}){
     pushed+=out.saved||0;
    }
   }
+  const localShifts=(await all('sessions')).filter(x=>x.kind==='cashier_shift');
+  for(const shift of localShifts)await syncShiftToCloud(shift);
   const syncedAt=new Date().toISOString(),displayTime=new Date(syncedAt).toLocaleString();
   const msg=`Sync complete · ${pushed} uploaded · ${pulled} downloaded · ${checked} cloud records checked.`;
   const c=cloudConfig();c.lastSync=displayTime;c.lastSyncAt=syncedAt;c.syncStatus='success';c.syncError='';saveCloudProfile(c);
@@ -798,7 +800,7 @@ async function cloudSyncNow(options={}){
   return false;
  }finally{cloudSyncInProgress=false;if(cloudSyncRequested){cloudSyncRequested=false;scheduleCloudSync()}}
 }
-window.addEventListener('online',()=>{if(cloudToken())setTimeout(()=>cloudSyncNow(),1200)});
+window.addEventListener('online',()=>{if(cloudToken())setTimeout(async()=>{await cloudSyncNow();for(const shift of (await all('sessions')).filter(x=>x.kind==='cashier_shift'))await syncShiftToCloud(shift)},1200)});
 setInterval(()=>{if(page==='shifts')refreshCloudShiftMonitor()},12000);
 
 

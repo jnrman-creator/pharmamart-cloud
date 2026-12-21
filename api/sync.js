@@ -1,7 +1,7 @@
 const { getPool } = require('../lib/db');
 const { send, bodyOf, method } = require('../lib/http');
 const { requireUser } = require('../lib/auth');
-const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns','stockMovements']);
+const STORES = new Set(['products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','claims','returns','stockMovements']);
 const ROLE_STORES = {
   owner: new Set([...STORES]), manager: new Set([...STORES]),
   pharmacist: new Set(['products','sales','customers','batches','prescriptions','controlled','adr','claims','returns','stockMovements']),
@@ -9,7 +9,7 @@ const ROLE_STORES = {
   cashier: new Set(['products','sales','customers','batches','customerPayments','returns']),
   mart_attendant: new Set(['products','sales','customers','batches','returns']),
   storekeeper: new Set(['products','batches','purchases','suppliers','stockMovements']),
-  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','claims','stockMovements'])
+  accountant: new Set(['products','batches','sales','customers','expenses','suppliers','purchases','journals','journalEntries','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','claims','stockMovements'])
 };
 let storeConstraintReady;
 async function ensureStockMovementStoreConstraint(pool) {
@@ -19,7 +19,7 @@ async function ensureStockMovementStoreConstraint(pool) {
         ALTER TABLE public.sync_records DROP CONSTRAINT sync_records_store_name_check;
       END IF;
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.sync_records'::regclass AND conname='sync_records_store_name_check') THEN
-        ALTER TABLE public.sync_records ADD CONSTRAINT sync_records_store_name_check CHECK (store_name IN ('products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','claims','returns','stockMovements'));
+        ALTER TABLE public.sync_records ADD CONSTRAINT sync_records_store_name_check CHECK (store_name IN ('products','sales','customers','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','branches','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','claims','returns','stockMovements'));
       END IF;
     END $m$`).catch(error => { storeConstraintReady = null; throw error; });
   }

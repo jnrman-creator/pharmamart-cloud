@@ -38,32 +38,56 @@ module.exports = async (req, res) => {
     const status = String(b.status || '');
     const openedAt = b.openedAt && !Number.isNaN(Date.parse(b.openedAt)) ? new Date(b.openedAt).toISOString() : null;
     const openingCash = Number(b.openingCash);
-    if (!key || key.length > 180 || !cashier || cashier.length > 80 || !cashierName || cashierName.length > 120 ||
-        !['open', 'closed'].includes(status) || !openedAt || !Number.isFinite(openingCash) || openingCash < 0) {
+
+    if (!key || key.length > 180 || !cashier || cashier.length > 80 ||
+        !cashierName || cashierName.length > 120 ||
+        !['open', 'closed'].includes(status) || !openedAt ||
+        !Number.isFinite(openingCash) || openingCash < 0) {
       return send(res, 400, { error: 'Shift details are incomplete or invalid.' });
     }
     if (!['owner', 'manager', 'cashier'].includes(user.role)) {
       return send(res, 403, { error: 'Your account cannot synchronise cashier shifts.' });
     }
+
     const closedAt = b.closedAt && !Number.isNaN(Date.parse(b.closedAt)) ? new Date(b.closedAt).toISOString() : null;
-    const cashSales = Number.isFinite(Number(b.cashSales)) ? Number(b.cashSales) : 0;
+    const cashSales = Number.isFinite(Number(b.cashSales)) && Number(b.cashSales) >= 0 ? Number(b.cashSales) : 0;
     const expectedCash = b.expectedCash == null ? null : Number(b.expectedCash);
     const countedCash = b.countedCash == null ? null : Number(b.countedCash);
     const variance = b.variance == null ? null : Number(b.variance);
     const saleCount = Number.isSafeInteger(Number(b.saleCount)) && Number(b.saleCount) >= 0 ? Number(b.saleCount) : 0;
     const nonCash = b.nonCashSales && typeof b.nonCashSales === 'object' && !Array.isArray(b.nonCashSales) ? b.nonCashSales : {};
-    const deviceId = String(b.deviceId || '').slice(0, 120);\n    let targetBranchId = user.branch_id;\n    if (user.role === 'owner' && b.branchId) {\n      const branchCheck = await pool.query('select id from public.branches where organisation_id=$1 and id=$2 and active=true', [user.organisation_id, b.branchId]);\n      if (!branchCheck.rowCount) return send(res, 400, { error: 'Selected branch does not belong to this shop account.' });\n      targetBranchId = branchCheck.rows[0].id;\n    }\n    if (user.role === 'cashier' && cashier.toLowerCase() !== user.username.toLowerCase()) return send(res, 403, { error: 'Cashiers can only synchronise their own shifts.' });
+    const deviceId = String(b.deviceId || '').slice(0, 120);
 
+    let targetBranchId = user.branch_id;
+    if (user.role === 'owner' && b.branchId) {
+      const branchCheck = await pool.query(
+        'select id from public.branches where organisation_id=$1 and id=$2 and active=true',
+        [user.organisation_id, b.branchId]
+      );
+      if (!branchCheck.rowCount) return send(res, 400, { error: 'Selected branch does not belong to this shop account.' });
+      targetBranchId = branchCheck.rows[0].id;
+    }
+    if (user.role === 'cashier' && cashier.toLowerCase() !== user.username.toLowerCase()) {
+      return send(res, 403, { error: 'Cashiers can only synchronise their own shifts.' });
+    }
+
+    const cashierUser = await pool.query(
+      'select id from public.app_users where organisation_id=$1 and lower(username)=lower($2) and active=true limit 1',
+      [user.organisation_id, cashier]
+    );
     const result = await pool.query(
       `insert into public.cashier_shifts
-        (organisation_id, branch_id, cashier_username, cashier_name, device_id, local_shift_key,
+        (organisation_id, branch_id, cashier_user_id, cashier_username, cashier_name, device_id, local_shift_key,
          status, opening_cash, cash_sales, non_cash_sales, expected_cash, counted_cash, variance,
          sale_count, opened_at, closed_at, opened_by, closed_by, last_synced_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15,$16,$17,$18,now())
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15,$16,$17,$18,$19,now())
        on conflict (organisation_id, branch_id, local_shift_key) do update set
-         cashier_name=excluded.cashier_name, device_id=excluded.device_id,
+         cashier_user_id=coalesce(excluded.cashier_user_id,public.cashier_shifts.cashier_user_id),
+         cashier_name=excluded.cashier_name,
+         device_id=coalesce(excluded.device_id,public.cashier_shifts.device_id),
          status=case when public.cashier_shifts.status='closed' then 'closed' else excluded.status end,
-         cash_sales=case when public.cashier_shifts.status='closed' and excluded.status='open' then public.cashier_shifts.cash_sales else excluded.cash_sales end, non_cash_sales=case when public.cashier_shifts.status='closed' and excluded.status='open' then public.cashier_shifts.non_cash_sales else excluded.non_cash_sales end,
+         cash_sales=case when public.cashier_shifts.status='closed' and excluded.status='open' then public.cashier_shifts.cash_sales else excluded.cash_sales end,
+         non_cash_sales=case when public.cashier_shifts.status='closed' and excluded.status='open' then public.cashier_shifts.non_cash_sales else excluded.non_cash_sales end,
          expected_cash=coalesce(excluded.expected_cash,public.cashier_shifts.expected_cash),
          counted_cash=coalesce(excluded.counted_cash,public.cashier_shifts.counted_cash),
          variance=coalesce(excluded.variance,public.cashier_shifts.variance),
@@ -71,10 +95,12 @@ module.exports = async (req, res) => {
          closed_at=coalesce(public.cashier_shifts.closed_at,excluded.closed_at),
          closed_by=coalesce(public.cashier_shifts.closed_by,excluded.closed_by),
          last_synced_at=now()
-       returning id, branch_id as "branchId", cashier_username as cashier, cashier_name as "cashierName", status, opened_at as "openedAt", closed_at as "closedAt"`,
-      [user.organisation_id, targetBranchId, cashier, cashierName, deviceId || null, key, status,
-       openingCash, cashSales, JSON.stringify(nonCash), expectedCash, countedCash, variance, saleCount,
-       openedAt, closedAt, String(b.openedBy || cashier).slice(0, 80), String(b.closedBy || '').slice(0, 80) || null]
+       returning id, branch_id as "branchId", cashier_username as cashier,
+                 cashier_name as "cashierName", status, opened_at as "openedAt", closed_at as "closedAt"`,
+      [user.organisation_id, targetBranchId, cashierUser.rows[0]?.id || null, cashier, cashierName,
+       deviceId || null, key, status, openingCash, cashSales, JSON.stringify(nonCash),
+       expectedCash, countedCash, variance, saleCount, openedAt, closedAt,
+       String(b.openedBy || cashier).slice(0, 80), String(b.closedBy || '').slice(0, 80) || null]
     );
     return send(res, 200, { shift: result.rows[0] });
   } catch (e) {

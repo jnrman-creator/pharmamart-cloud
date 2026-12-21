@@ -10,7 +10,7 @@ This is the dedicated PharmaMart cloud build. It is isolated from the existing D
 - `api/auth/login.js`: authenticates a shop owner against the organisation account code.
 - `api/sync.js`: authenticated, organisation- and branch-scoped record sync endpoint with server-enforced staff-role read/write permissions, per-record payload limits, and cloud sync for stock movement history.
 - `api/purchase-orders.js`: branch-scoped cloud purchase-order planning and order status lifecycle with duplicate-reference protection and audit events. Goods receiving is handled separately so stock and accounting cannot be updated by a status-only action.
-- `api/purchase-order-receipts.js`: transactional, branch-scoped goods-receipt endpoint with idempotency keys, cumulative quantity checks, supplier batch details, cloud product stock updates and receipt recovery lookup.
+- `lib/purchase-order-receipts.js`: transactional goods-receipt handler routed through `api/purchase-orders.js`, with idempotency keys, cumulative quantity checks, supplier batch details, cloud product stock updates and receipt recovery lookup. Keeping it in the shared library avoids exceeding Vercel Hobby's 12-function deployment limit.
 - `api/backups.js`: branch-scoped cloud snapshots with SHA-256 integrity verification and retention of the latest 30 snapshots per branch.
 - `lib/`: Neon connection pool, HTTP helpers and HMAC token/password helpers.
 - `db/schema.sql`: database schema already applied to the dedicated Neon project.

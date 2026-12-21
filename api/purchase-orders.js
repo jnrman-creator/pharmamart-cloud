@@ -54,7 +54,7 @@ function cleanLines(lines) {
     }
     const lineSubtotal = quantity * unitCost;
     const tax = lineSubtotal * taxRate / 100;
-    return { id: String(line.id || sku || (index + 1)).slice(0,100), name, sku, quantity, unitCost, taxRate, receivedQuantity, subtotal: Number(lineSubtotal.toFixed(2)), tax: Number(tax.toFixed(2)), total: Number((lineSubtotal + tax).toFixed(2)) };
+    return { id: String(index + 1) + '-' + String(line.id || sku || 'line').slice(0,90), name, sku, quantity, unitCost, taxRate, receivedQuantity, subtotal: Number(lineSubtotal.toFixed(2)), tax: Number(tax.toFixed(2)), total: Number((lineSubtotal + tax).toFixed(2)) };
   });
 }
 

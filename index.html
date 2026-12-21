@@ -702,6 +702,7 @@ function purchaseOrderLineHTML(products){
 }
 async function purchaseOrderModal(){
  if(!cloudToken()){toast('Sign in to the cloud shop account to create a purchase order.');return}
+ if(!navigator.onLine||!await cloudSyncNow({silent:true}))throw Error('Synchronise this device before creating a purchase order so product and stock records are current.');
  const [suppliers,products]=await Promise.all([all('suppliers'),all('products')]);
  if(!suppliers.length||!products.length){toast('Add at least one supplier and one product before creating a purchase order.');return}
  const supplierOptions=suppliers.map(s=>'<option value="'+Number(s.id)+'">'+esc(s.name)+'</option>').join('');
@@ -720,7 +721,7 @@ async function savePurchaseOrder(){
   if(!supplier)throw Error('Select a valid supplier.');
   const lines=[...document.querySelectorAll('#poLines .po-line')].map(row=>{
    const product=window._poProducts?.find(p=>String(p.id)===row.querySelector('.po-product')?.value);
-   return product?{id:String(product.id),name:product.name,sku:product.sku||'',quantity:Number(row.querySelector('.po-qty')?.value),unitCost:Number(row.querySelector('.po-cost')?.value),taxRate:0}:null;
+   return product?{id:uuid(),name:product.name,sku:product.sku||'',quantity:Number(row.querySelector('.po-qty')?.value),unitCost:Number(row.querySelector('.po-cost')?.value),taxRate:0}:null;
   });
   if(!lines.length||lines.some(x=>!x||!Number.isFinite(x.quantity)||x.quantity<=0||!Number.isFinite(x.unitCost)||x.unitCost<0))throw Error('Check each product, quantity and unit cost.');
   const externalKey='PO-'+uuid();
@@ -765,6 +766,7 @@ function receivePurchaseOrderLineHTML(line){
 async function receivePurchaseOrderModal(id){
  try{
   if(!cloudToken())throw Error('Sign in to your cloud shop account before receiving a purchase order.');
+  if(!navigator.onLine||!await cloudSyncNow({silent:true}))throw Error('Synchronise this device before receiving goods so inventory valuation is current.');
   const data=await cloudApi('/api/purchase-orders'),order=(data.purchaseOrders||[]).find(x=>Number(x.id)===Number(id));
   if(!order)throw Error('Purchase order not found. Refresh the purchasing screen.');
   if(!['ordered','partially_received'].includes(order.status))throw Error('Only ordered purchase orders can receive goods.');
@@ -797,8 +799,9 @@ async function applyPurchaseOrderReceiptLocally(receipt){
      if(!product)throw Error('Product '+line.name+' is not available on this device. Sync the product catalogue and retry local receipt recovery.');
      const qty=Number(line.quantity),unitCost=Number(line.unitCost),lineSubtotal=Number(line.subtotal??qty*unitCost),lineTax=Number(line.tax||0);
      if(!Number.isSafeInteger(qty)||qty<1||!Number.isFinite(unitCost)||unitCost<0)throw Error('The received quantity or unit cost is invalid for '+line.name+'.');
-     const oldStock=Math.max(0,Number(product.stock||0)),oldCost=Math.max(0,Number(product.cost||0));
-     product.stock=oldStock+qty;product.cost=product.stock>0?Number(((oldStock*oldCost+lineSubtotal)/product.stock).toFixed(4)):unitCost;
+     const stockAfter=Number(line.stockAfter),averageCostAfter=Number(line.averageCostAfter);
+     if(!Number.isFinite(stockAfter)||stockAfter<qty||!Number.isFinite(averageCostAfter))throw Error('The cloud inventory valuation is missing. Retry synchronisation before applying this receipt.');
+     product.stock=stockAfter;product.cost=averageCostAfter;
      product.branchId=product.branchId??branchId;product.cloudOrganisationId=product.cloudOrganisationId??orgId;product._syncKey=product._syncKey||uuid();product._syncUpdatedAt=now;
      tx.objectStore('products').put(product);
      let batch=batches.find(b=>Number(b.productId)===Number(product.id)&&String(b.batchNo)===String(line.batchNo));

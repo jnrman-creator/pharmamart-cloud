@@ -731,16 +731,32 @@ async function supplierBatchReturnModal(batchId){
 async function saveSupplierBatchReturn(batchId){
  const b=(await all('batches')).find(x=>Number(x.id)===Number(batchId));if(!b)return;
  const p=(await all('products')).find(x=>Number(x.id)===Number(b.productId));if(!p)return;
- const qty=Number($('#supplierReturnQty').value),supplier=$('#supplierReturnName').value.trim(),reference=$('#supplierReturnRef').value.trim()||'SUP-RET-'+Date.now(),reason=$('#supplierReturnReason').value.trim();
+ const qty=Number($('#supplierReturnQty').value),supplier=$('#supplierReturnName').value.trim(),reference=$('#supplierReturnRef').value.trim()||'SUP-RET-'+Date.now(),reason=$('#supplierReturnReason').value.trim(),date=dateISOAccra(),branchId=activeBranchId();
  if(!Number.isSafeInteger(qty)||qty<1||qty>Number(b.qtyRemaining||0)||!supplier||!reason){toast('Enter a valid quantity, supplier and return reason.');return}
  if(Number(p.stock)<qty){toast('Product stock is lower than this batch balance. Reconcile stock before returning.');return}
- const value=qty*Number(b.cost||0),date=new Date().toISOString().slice(0,10),record={kind:'supplier_return',date,at:new Date().toISOString(),branchId:activeBranchId(),productId:p.id,productName:p.name,batchId:b.id,batchNo:b.batchNo,quantity:qty,supplier,reference,reason,value,status:'completed',by:activeUser?.username||'owner'};
- b.qtyRemaining=Number(b.qtyRemaining)-qty;p.stock=Number(p.stock)-qty;await put('batches',b);await put('products',p);
- await add('returns',record);await recordStockMovement({productId:p.id,productName:p.name,direction:'OUT',quantity:qty,batchNo:b.batchNo,source:'Supplier return: '+reason,reference});
- if(value>0)await postJournal(date,'Supplier stock return: '+reference,reference,[{account:'Accounts Payable',debit:value},{account:'Inventory',credit:value}]);
- await audit('Supplier batch return',p.name+' · '+b.batchNo+' · '+qty+' · '+supplier+' · '+reference);closeModal();toast('Supplier return recorded and stock reduced.');render();
-}
-function purchaseOrderLineHTML(products){
+ const value=Number((qty*Number(b.cost||0)).toFixed(2)),existingReturns=await all('returns'),existingCredits=await all('supplierAllocations');
+ if(existingReturns.some(x=>String(x.reference||'').toLowerCase()===reference.toLowerCase()&&String(x.branchId)===String(branchId))||existingCredits.some(x=>String(x.reference||'').toLowerCase()===reference.toLowerCase()&&String(x.branchId)===String(branchId))){toast('That supplier return reference has already been recorded.');return}
+ const journalRows=await all('journalEntries'),journalNumber='JE-'+String(journalRows.length+1).padStart(7,'0'),now=new Date().toISOString(),returnRecord={kind:'supplier_return',date,at:now,branchId,productId:p.id,productName:p.name,batchId:b.id,batchNo:b.batchNo,quantity:qty,supplier, supplierKey:normaliseSupplierKey(supplier),reference,reason,value,status:'completed',by:activeUser?.username||'owner'};
+ const journal={number:journalNumber,date,description:'Supplier stock return: '+reference,reference,lines:[{account:'Accounts Payable',debit:value,credit:0},{account:'Inventory',debit:0,credit:value}],total:value,branchId,createdAt:now};
+ const credit={supplierId:(await all('suppliers')).find(x=>normaliseSupplierKey(x.name)===normaliseSupplierKey(supplier))?.id||null,supplier,supplierKey:normaliseSupplierKey(supplier),type:'credit_note',amount:value,date,reference,reason:'Supplier batch return · '+p.name+' · '+(b.batchNo||''),branchId,_syncKey:'supplier-batch-return:'+branchId+':'+reference.toLowerCase()};
+ try{
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(['batches','products','returns','stockMovements','journalEntries','supplierAllocations','audit'],'readwrite');
+   const fail=()=>reject(tx.error||new Error('Supplier return transaction failed and was rolled back.'));
+   tx.objectStore('batches').put(stampLocal('batches',{...b,qtyRemaining:Number(b.qtyRemaining)-qty}));
+   tx.objectStore('products').put(stampLocal('products',{...p,stock:Number(p.stock)-qty}));
+   tx.objectStore('returns').add(stampLocal('returns',returnRecord));
+   tx.objectStore('stockMovements').add(stampLocal('stockMovements',{productId:p.id,productName:p.name,direction:'OUT',quantity:qty,batchNo:b.batchNo,source:'Supplier return: '+reason,reference,branchId,at:now,by:activeUser?.username||'system'}));
+   tx.objectStore('journalEntries').add(stampLocal('journalEntries',journal));
+   if(value>0)tx.objectStore('supplierAllocations').add(stampLocal('supplierAllocations',credit));
+   tx.objectStore('audit').add({action:'Supplier batch return',detail:p.name+' · '+b.batchNo+' · '+qty+' · '+supplier+' · '+reference,at:now,by:activeUser?.username||'owner'});
+   tx.oncomplete=()=>{scheduleAutoBackup();scheduleCloudSync();resolve()};
+   tx.onerror=fail;tx.onabort=fail;
+  });
+  if(cloudToken()&&navigator.onLine){try{await cloudApi('/api/audit',{method:'POST',body:JSON.stringify({eventType:'Supplier batch return',details:{detail:p.name+' · '+b.batchNo+' · '+qty+' · '+supplier+' · '+reference}})})}catch(e){console.warn('Supplier return audit will sync with the next backup:',e.message)}}
+  closeModal();toast('Supplier return saved atomically: stock, supplier statement and accounting journal updated.');render();
+ }catch(e){toast(e.message||'Supplier return failed. No changes were committed.')}
+}function purchaseOrderLineHTML(products){
  const options=products.map(p=>'<option value="'+Number(p.id)+'">'+esc(p.name)+' · '+esc(p.sku||'')+'</option>').join('');
  return '<div class="formgrid po-line" style="grid-template-columns:minmax(180px,2fr) 1fr 1fr;gap:8px;margin:8px 0"><div class="formrow"><label>Product</label><select class="field po-product">'+options+'</select></div><div class="formrow"><label>Qty</label><input class="field po-qty" type="number" min="1" step="1" value="1"></div><div class="formrow"><label>Unit cost (GHS)</label><input class="field po-cost" type="number" min="0" step=".01" value="0"></div></div>';
 }

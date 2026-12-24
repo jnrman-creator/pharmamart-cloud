@@ -114,6 +114,40 @@ html[data-motion-type="none"] *,html[data-motion-type="none"] *::before,html[dat
 @keyframes userSlide{from{opacity:0;transform:translateY(var(--user-motion-distance))}to{opacity:1;transform:translateY(0)}}
 @keyframes userZoom{from{opacity:0;transform:translateY(var(--user-motion-distance)) scale(var(--user-motion-scale))}to{opacity:1;transform:translateY(0) scale(1)}}
 
+
+/* DESTHER colourful split-screen authentication */
+.auth-gate{position:fixed;inset:0;z-index:200;display:flex;overflow:auto;background:#f5f7fb;color:#17243a;font-family:inherit}
+.auth-showcase{position:relative;box-sizing:border-box;display:flex;flex:1.08;flex-direction:column;min-width:0;padding:clamp(24px,4vw,58px);overflow:hidden;color:#fff;background:radial-gradient(circle at 82% 8%,#8b5cf6 0,transparent 27%),radial-gradient(circle at 8% 82%,#06b6d4 0,transparent 32%),linear-gradient(140deg,#102a66 0%,#2146a6 48%,#6738b7 100%)}
+.auth-showcase:before,.auth-showcase:after{content:"";position:absolute;border:1px solid #ffffff20;border-radius:50%;pointer-events:none}.auth-showcase:before{width:390px;height:390px;right:-170px;top:20%}.auth-showcase:after{width:250px;height:250px;left:-140px;bottom:12%}
+.auth-showcase-top,.auth-showcase-foot,.auth-panel-heading{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.auth-logo{width:110px;height:76px;filter:drop-shadow(0 8px 16px #071a4b55)}
+.auth-secure,.auth-info-pill{font-size:10px;font-weight:800;letter-spacing:1.2px;color:#e7eaff;border:1px solid #ffffff35;background:#ffffff14;border-radius:999px;padding:9px 12px}
+.auth-live-dot{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#6ef2b3;box-shadow:0 0 0 4px #6ef2b322}
+.auth-hero-copy{position:relative;z-index:1;margin:clamp(24px,4vh,48px) 0 22px;max-width:650px}
+.auth-kicker,.auth-form-eyebrow{font-size:10px;font-weight:850;letter-spacing:2px;color:#a9f2e7}
+.auth-hero-copy h2{font-size:clamp(31px,3.3vw,49px);line-height:1.08;letter-spacing:-1.8px;margin:12px 0}
+.auth-hero-copy h2 em{font-style:normal;color:#8cf0dc}
+.auth-hero-copy>p{max-width:540px;color:#e1e9ff;font-size:14px;line-height:1.7;margin:0}
+.auth-drug-panel{position:relative;z-index:1;max-width:760px;padding:18px;border:1px solid #ffffff30;border-radius:20px;background:#081b4b45;box-shadow:0 18px 50px #081b4b25;backdrop-filter:blur(12px)}
+.auth-panel-heading{margin-bottom:14px}.auth-panel-heading h3{font-size:17px;margin:5px 0 0}.auth-info-pill{font-size:9px;color:#baf8e9;border-color:#8cf0dc55}
+.auth-drug-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.auth-drug-card{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:11px;border:1px solid #ffffff1c;border-radius:13px;background:#ffffff10}
+.auth-drug-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:10px;font-size:16px;background:#ffffff20}
+.auth-blue{color:#a9d8ff}.auth-pink{color:#ffb6d1}.auth-green{color:#a8f4c5}.auth-orange{color:#ffd09b}.auth-violet{color:#d5baff}.auth-teal{color:#9af2e8}
+.auth-drug-card b{display:block;font-size:12px;margin:1px 0 4px}.auth-drug-card p{font-size:10.5px;line-height:1.45;color:#e0e8ff;margin:0}
+.auth-medical-note{font-size:10px;line-height:1.5;color:#e4eaff;margin:12px 2px 0}
+.auth-showcase-foot{margin-top:auto;padding-top:22px;font-size:10px;color:#d2ddff}.auth-showcase-foot span:first-child{font-weight:850;letter-spacing:1.5px}
+.auth-form-side{box-sizing:border-box;display:grid;place-items:center;flex:.92;min-width:390px;padding:clamp(24px,4vw,64px);background:linear-gradient(145deg,#fff 0%,#f6f8ff 100%)}
+.auth-form-wrap{width:min(420px,100%);animation:authEnter 360ms ease both}
+.auth-form-eyebrow{color:#5369c9}.auth-form-wrap h1{font-size:clamp(28px,3vw,36px);letter-spacing:-1.1px;color:#17243a;margin:10px 0 7px}.auth-form-wrap>.subtitle{font-size:13px;line-height:1.6;color:#718096;margin:0 0 25px}
+.auth-fields{display:grid;gap:15px;margin-top:22px}.auth-fields .formrow{display:grid;gap:7px}.auth-fields .formrow label{font-size:12px;font-weight:750;color:#334155}.auth-fields .field{width:100%;box-sizing:border-box;min-height:46px;padding:0 13px;border:1px solid #dce3ef;border-radius:11px;background:#fff;color:#17243a}.auth-fields .field:focus{outline:0;border-color:#6575dc;box-shadow:0 0 0 4px #6575dc1c}
+.auth-submit{width:100%;height:49px;margin-top:20px;border:0;border-radius:12px;background:linear-gradient(100deg,#345bd4,#7650d6);box-shadow:0 9px 20px #4e5fc533;font-weight:800;letter-spacing:.2px}.auth-submit:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.auth-message{display:none;margin-top:13px;padding:11px 13px;border-radius:10px;background:#fff0f0;color:#a52d3c;font-size:12px;line-height:1.5}
+.auth-links{text-align:center;margin-top:17px}.auth-links .quiet{color:#4e5fc2;font-weight:750}.auth-footnote{margin-top:27px;text-align:center;color:#9aa5b5;font-size:10px;line-height:1.5}.auth-mobile-brand{display:none}
+@media(max-width:1050px){.auth-showcase{padding:28px}.auth-form-side{min-width:350px;padding:32px}.auth-hero-copy{margin:24px 0 18px}.auth-drug-card p{font-size:10px}}
+@media(max-width:760px){.auth-gate{display:block;overflow-y:auto}.auth-showcase{display:none}.auth-form-side{display:flex;min-width:0;min-height:100%;padding:30px 22px;background:radial-gradient(circle at 90% 5%,#e5eaff,transparent 28%),#f7f8fc}.auth-form-wrap{max-width:440px}.auth-mobile-brand{display:block;margin-bottom:24px}.auth-mobile-brand .brandmark{width:150px;height:90px}.auth-form-wrap h1{font-size:30px}}
+@media(min-width:761px) and (max-height:760px){.auth-showcase{padding:22px 34px}.auth-hero-copy{margin:18px 0 14px}.auth-hero-copy h2{font-size:34px}.auth-drug-panel{padding:13px}.auth-drug-grid{gap:7px}.auth-drug-card{padding:8px}.auth-showcase-foot{padding-top:12px}}
+
 </style>
 </head>
 <body>
@@ -146,7 +180,34 @@ html[data-motion-type="none"] *,html[data-motion-type="none"] *::before,html[dat
 </div>
 <div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2 id="modalTitle">New record</h2><button class="iconbtn" id="modalClose">×</button></div><div class="modalbody" id="modalBody"></div><div class="modalfoot" id="modalFoot"></div></div></div>
 <div class="toast" id="toast"></div>
-<div id="authGate" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:200;align-items:center;justify-content:center;padding:20px"><div class="card" style="width:min(430px,100%);padding:30px"><div class="brandmark" role="img" aria-label="DESTHER PHARMACY cartoon logo" style="width:190px;height:126px;margin:0 auto 18px"></div><div class="eyebrow">DESTHER PHARMACY SECURE ACCESS</div><h1 id="authTitle" style="font-size:25px;margin:8px 0">Welcome back</h1><p id="authHelp" class="subtitle">Sign in to continue to your business workspace.</p><div id="authFields" style="display:grid;gap:12px;margin-top:22px"></div><button type="button" class="primary" id="authSubmit" style="width:100%;margin-top:18px;height:44px">Continue</button><div id="authMessage" role="status" aria-live="polite" style="display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface-2);color:var(--text);font-size:13px;line-height:1.45"></div><div id="authLinks" style="text-align:center;margin-top:12px"></div><p class="kpi-foot" style="margin-top:15px">Local-device authentication. Keep your device account and backup files secure.</p></div></div>
+<div id="authGate" class="auth-gate" style="display:none">
+ <section class="auth-showcase" aria-label="DESTHER PHARMACY information">
+  <div class="auth-showcase-top"><div class="auth-logo brandmark" role="img" aria-label="DESTHER PHARMACY logo"></div><span class="auth-secure"><span class="auth-live-dot"></span> SECURE PHARMACY WORKSPACE</span></div>
+  <div class="auth-hero-copy"><span class="auth-kicker">CARE • TRUST • WELLNESS</span><h2>Smarter pharmacy care.<br><em>Every single day.</em></h2><p>Manage your pharmacy with confidence — from prescriptions and patient care to stock, sales and accounts.</p></div>
+  <div class="auth-drug-panel">
+   <div class="auth-panel-heading"><div><span class="auth-kicker">PHARMACY QUICK GUIDE</span><h3>Common treatment examples</h3></div><span class="auth-info-pill">EDUCATIONAL</span></div>
+   <div class="auth-drug-grid">
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-blue">✚</span><div><b>Malaria</b><p>Artemisinin-based combination therapies (ACTs), such as artemether-lumefantrine, are commonly used for uncomplicated malaria when appropriate.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-pink">♥</span><div><b>Hypertension</b><p>Common medicine classes include amlodipine, ACE inhibitors/ARBs and thiazide-like diuretics; selection is patient-specific.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-green">◉</span><div><b>Type 2 diabetes</b><p>Metformin is commonly used; other options include SGLT2 inhibitors, GLP-1 medicines and insulin when clinically indicated.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-orange">✳</span><div><b>Asthma</b><p>Inhaled corticosteroid-containing treatment is central to control; reliever and preventer plans depend on clinical assessment.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-violet">☼</span><div><b>Acid reflux</b><p>Proton-pump inhibitors such as omeprazole may be used for suitable patients after assessment.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-teal">⌁</span><div><b>Bacterial infections</b><p>Antibiotics are chosen for the suspected or confirmed organism and local guidance; they do not treat viral illnesses.</p></div></article>
+   </div>
+   <p class="auth-medical-note"><b>Important:</b> These are examples, not prescriptions or a ranking of “best” drugs. Confirm diagnosis, contraindications, allergies, interactions and current Ghana treatment guidance. Refer urgent or unclear cases to a qualified clinician.</p>
+  </div>
+  <div class="auth-showcase-foot"><span>DESTHER PHARMACY</span><span>Professional care starts with the right information.</span></div>
+ </section>
+ <section class="auth-form-side"><div class="auth-form-wrap">
+  <div class="auth-mobile-brand"><div class="brandmark" role="img" aria-label="DESTHER PHARMACY logo"></div></div>
+  <span class="auth-form-eyebrow">WELCOME TO DESTHER</span><h1 id="authTitle">Welcome back</h1><p id="authHelp" class="subtitle">Sign in to continue to your business workspace.</p>
+  <div id="authFields" class="auth-fields"></div>
+  <button type="button" class="primary auth-submit" id="authSubmit">Continue</button>
+  <div id="authMessage" role="status" aria-live="polite" class="auth-message"></div>
+  <div id="authLinks" class="auth-links"></div>
+  <p class="auth-footnote">Your pharmacy workspace is protected. Keep your sign-in details private.</p>
+ </div></section>
+</div>
 <script>
 (()=> {
 'use strict';

@@ -149,30 +149,6 @@ html[data-motion-type="none"] *,html[data-motion-type="none"] *::before,html[dat
 @media(min-width:761px) and (max-height:760px){.auth-showcase{padding:22px 34px}.auth-hero-copy{margin:18px 0 14px}.auth-hero-copy h2{font-size:34px}.auth-drug-panel{padding:13px}.auth-drug-grid{gap:7px}.auth-drug-card{padding:8px}.auth-showcase-foot{padding-top:12px}}
 
 
-/* Reference-inspired compact DESTHER sign-in card */
-.auth-gate{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;overflow:auto;padding:20px;box-sizing:border-box;background:#fafafa;color:#171717}
-.auth-showcase{display:none!important}
-.auth-form-side{display:none!important}
-.auth-reference-card{box-sizing:border-box;width:min(100%,344px);min-height:0;padding:25px 24px 23px;border:1px solid #dedede;border-radius:14px;background:#fff;box-shadow:0 4px 18px #00000008}
-.auth-reference-art{height:112px;display:flex;align-items:center;justify-content:center;position:relative;margin:0 0 2px}
-.auth-reference-art .brandmark{width:138px;height:106px;background-size:contain;background-position:center;background-repeat:no-repeat}
-.auth-plus{position:absolute;top:24px;right:calc(50% - 78px);font-size:23px;font-weight:900;color:#16a34a}
-.auth-reference-kicker{margin:0 0 9px;font-size:8px;line-height:1.4;font-weight:900;letter-spacing:1.55px;color:#777}
-.auth-reference-card h1{margin:0 0 6px;font-size:20px;line-height:1.25;letter-spacing:-.35px;color:#171717}
-.auth-reference-card>.subtitle{margin:0;color:#777;font-size:10.5px;line-height:1.55}
-.auth-reference-card .auth-fields{gap:10px;margin-top:17px}
-.auth-reference-card .auth-fields .formrow{gap:5px}
-.auth-reference-card .auth-fields .formrow label{font-size:9px;color:#222;font-weight:750}
-.auth-reference-card .auth-fields .field{height:32px;min-height:32px;padding:0 9px;border:1px solid #d9d9d9;border-radius:7px;background:#fff;color:#171717;font-size:10px;box-shadow:none}
-.auth-reference-card .auth-fields .field:focus{outline:0;border-color:#888;box-shadow:0 0 0 2px #1111110c}
-.auth-reference-card .auth-submit{height:35px;margin-top:14px;border-radius:8px;background:#111;box-shadow:none;color:#fff;font-size:10px}
-.auth-reference-card .auth-submit:hover{background:#292929;filter:none}
-.auth-reference-card .auth-links{margin-top:14px;font-size:10px}
-.auth-reference-card .auth-links .quiet{color:#777;font-size:10px;font-weight:700}
-.auth-reference-card .auth-footnote{margin:23px 0 0;text-align:left;color:#777;font-size:9px;line-height:1.45}
-.auth-reference-card .auth-message{font-size:10px}
-@media(max-width:480px){.auth-gate{padding:14px}.auth-reference-card{width:min(100%,344px);padding:23px 22px 21px}}
-
 </style>
 </head>
 <body>
@@ -206,17 +182,32 @@ html[data-motion-type="none"] *,html[data-motion-type="none"] *::before,html[dat
 <div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2 id="modalTitle">New record</h2><button class="iconbtn" id="modalClose">×</button></div><div class="modalbody" id="modalBody"></div><div class="modalfoot" id="modalFoot"></div></div></div>
 <div class="toast" id="toast"></div>
 <div id="authGate" class="auth-gate" style="display:none">
- <section class="auth-reference-card" aria-label="DESTHER PHARMACY sign in">
-  <div class="auth-reference-art"><div class="brandmark" role="img" aria-label="DESTHER PHARMACY illustration"></div><span class="auth-plus">✚</span></div>
-  <div class="auth-reference-kicker">DESTHER PHARMACY SECURE ACCESS</div>
-  <h1 id="authTitle">Sign in to DESTHER</h1>
-  <p id="authHelp" class="subtitle">Use your shop account code, username and password. Your account is not tied to this browser.</p>
+ <section class="auth-showcase" aria-label="DESTHER PHARMACY information">
+  <div class="auth-showcase-top"><div class="auth-logo brandmark" role="img" aria-label="DESTHER PHARMACY logo"></div><span class="auth-secure"><span class="auth-live-dot"></span> SECURE PHARMACY WORKSPACE</span></div>
+  <div class="auth-hero-copy"><span class="auth-kicker">CARE • TRUST • WELLNESS</span><h2>Smarter pharmacy care.<br><em>Every single day.</em></h2><p>Manage your pharmacy with confidence — from prescriptions and patient care to stock, sales and accounts.</p></div>
+  <div class="auth-drug-panel">
+   <div class="auth-panel-heading"><div><span class="auth-kicker">PHARMACY QUICK GUIDE</span><h3>Common treatment examples</h3></div><span class="auth-info-pill">EDUCATIONAL</span></div>
+   <div class="auth-drug-grid">
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-blue">✚</span><div><b>Malaria</b><p>Artemisinin-based combination therapies (ACTs), such as artemether-lumefantrine, are commonly used for uncomplicated malaria when appropriate.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-pink">♥</span><div><b>Hypertension</b><p>Common medicine classes include amlodipine, ACE inhibitors/ARBs and thiazide-like diuretics; selection is patient-specific.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-green">◉</span><div><b>Type 2 diabetes</b><p>Metformin is commonly used; other options include SGLT2 inhibitors, GLP-1 medicines and insulin when clinically indicated.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-orange">✳</span><div><b>Asthma</b><p>Inhaled corticosteroid-containing treatment is central to control; reliever and preventer plans depend on clinical assessment.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-violet">☼</span><div><b>Acid reflux</b><p>Proton-pump inhibitors such as omeprazole may be used for suitable patients after assessment.</p></div></article>
+    <article class="auth-drug-card"><span class="auth-drug-icon auth-teal">⌁</span><div><b>Bacterial infections</b><p>Antibiotics are chosen for the suspected or confirmed organism and local guidance; they do not treat viral illnesses.</p></div></article>
+   </div>
+   <p class="auth-medical-note"><b>Important:</b> These are examples, not prescriptions or a ranking of “best” drugs. Confirm diagnosis, contraindications, allergies, interactions and current Ghana treatment guidance. Refer urgent or unclear cases to a qualified clinician.</p>
+  </div>
+  <div class="auth-showcase-foot"><span>DESTHER PHARMACY</span><span>Professional care starts with the right information.</span></div>
+ </section>
+ <section class="auth-form-side"><div class="auth-form-wrap">
+  <div class="auth-mobile-brand"><div class="brandmark" role="img" aria-label="DESTHER PHARMACY logo"></div></div>
+  <span class="auth-form-eyebrow">WELCOME TO DESTHER</span><h1 id="authTitle">Welcome back</h1><p id="authHelp" class="subtitle">Sign in to continue to your business workspace.</p>
   <div id="authFields" class="auth-fields"></div>
-  <button type="button" class="primary auth-submit" id="authSubmit">Sign in</button>
+  <button type="button" class="primary auth-submit" id="authSubmit">Continue</button>
   <div id="authMessage" role="status" aria-live="polite" class="auth-message"></div>
   <div id="authLinks" class="auth-links"></div>
-  <p class="auth-footnote">Local-device authentication. Keep your device account and backup files secure.</p>
- </section>
+  <p class="auth-footnote">Your pharmacy workspace is protected. Keep your sign-in details private.</p>
+ </div></section>
 </div>
 <script>
 (()=> {

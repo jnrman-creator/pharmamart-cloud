@@ -200,32 +200,19 @@ html[data-motion-type="none"] *,html[data-motion-type="none"] *::before,html[dat
 <div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2 id="modalTitle">New record</h2><button class="iconbtn" id="modalClose">×</button></div><div class="modalbody" id="modalBody"></div><div class="modalfoot" id="modalFoot"></div></div></div>
 <div class="toast" id="toast"></div>
 <div id="authGate" class="auth-gate" style="display:none">
- <section class="auth-showcase" aria-label="DESTHER PHARMACY information">
-  <div class="auth-showcase-top"><div class="auth-logo brandmark" role="img" aria-label="DESTHER PHARMACY logo"></div><span class="auth-secure"><span class="auth-live-dot"></span> SECURE PHARMACY WORKSPACE</span></div>
-  <div class="auth-hero-copy"><span class="auth-kicker">CARE • TRUST • WELLNESS</span><h2>Smarter pharmacy care.<br><em>Every single day.</em></h2><p>Manage your pharmacy with confidence — from prescriptions and patient care to stock, sales and accounts.</p></div>
-  <div class="auth-drug-panel">
-   <div class="auth-panel-heading"><div><span class="auth-kicker">PHARMACY QUICK GUIDE</span><h3>Common treatment examples</h3></div><span class="auth-info-pill">EDUCATIONAL</span></div>
-   <div class="auth-drug-grid">
-    <article class="auth-drug-card"><span class="auth-drug-icon auth-blue">✚</span><div><b>Malaria</b><p>Artemisinin-based combination therapies (ACTs), such as artemether-lumefantrine, are commonly used for uncomplicated malaria when appropriate.</p></div></article>
-    <article class="auth-drug-card"><span class="auth-drug-icon auth-pink">♥</span><div><b>Hypertension</b><p>Common medicine classes include amlodipine, ACE inhibitors/ARBs and thiazide-like diuretics; selection is patient-specific.</p></div></article>
-    <article class="auth-drug-card"><span class="auth-drug-icon auth-green">◉</span><div><b>Type 2 diabetes</b><p>Metformin is commonly used; other options include SGLT2 inhibitors, GLP-1 medicines and insulin when clinically indicated.</p></div></article>
-    <article class="auth-drug-card"><span class="auth-drug-icon auth-orange">✳</span><div><b>Asthma</b><p>Inhaled corticosteroid-containing treatment is central to control; reliever and preventer plans depend on clinical assessment.</p></div></article>
-    <article class="auth-drug-card"><span class="auth-drug-icon auth-violet">☼</span><div><b>Acid reflux</b><p>Proton-pump inhibitors such as omeprazole may be used for suitable patients after assessment.</p></div></article>
-    <article class="auth-drug-card"><span class="auth-drug-icon auth-teal">⌁</span><div><b>Bacterial infections</b><p>Antibiotics are chosen for the suspected or confirmed organism and local guidance; they do not treat viral illnesses.</p></div></article>
-   </div>
-   <p class="auth-medical-note"><b>Important:</b> These are examples, not prescriptions or a ranking of “best” drugs. Confirm diagnosis, contraindications, allergies, interactions and current Ghana treatment guidance. Refer urgent or unclear cases to a qualified clinician.</p>
+ <section class="auth-form-side" aria-label="DESTHER PHARMACY sign in">
+  <div class="auth-form-wrap">
+   <div class="auth-mobile-brand"><div class="brandmark" role="img" aria-label="DESTHER PHARMACY logo"></div></div>
+   <span class="auth-form-eyebrow">DESTHER PHARMACY</span>
+   <h1 id="authTitle">Sign in to DESTHER</h1>
+   <p id="authHelp" class="subtitle">Use your shop account code, username and password.</p>
+   <div id="authFields" class="auth-fields"></div>
+   <button type="button" class="primary auth-submit" id="authSubmit">Sign in</button>
+   <div id="authMessage" role="status" aria-live="polite" class="auth-message"></div>
+   <div id="authLinks" class="auth-links"></div>
+   <p class="auth-footnote">Your pharmacy workspace is protected. Keep your sign-in details private.</p>
   </div>
-  <div class="auth-showcase-foot"><span>DESTHER PHARMACY</span><span>Professional care starts with the right information.</span></div>
  </section>
- <section class="auth-form-side"><div class="auth-form-wrap">
-  <div class="auth-mobile-brand"><div class="brandmark" role="img" aria-label="DESTHER PHARMACY logo"></div></div>
-  <span class="auth-form-eyebrow">WELCOME TO DESTHER</span><h1 id="authTitle">Welcome back</h1><p id="authHelp" class="subtitle">Sign in to continue to your business workspace.</p>
-  <div id="authFields" class="auth-fields"></div>
-  <button type="button" class="primary auth-submit" id="authSubmit">Continue</button>
-  <div id="authMessage" role="status" aria-live="polite" class="auth-message"></div>
-  <div id="authLinks" class="auth-links"></div>
-  <p class="auth-footnote">Your pharmacy workspace is protected. Keep your sign-in details private.</p>
- </div></section>
 </div>
 <script>
 (()=> {
@@ -650,7 +637,20 @@ async function saveReturn(saleId){
   closeModal();toast('Return processed. Refund and stock records updated.');render();
  }catch(e){ret.status='failed';ret.error=e.message;await put('returns',ret);toast('Return could not be completed fully: '+e.message+'. Review stock and ledger before retrying.');}
 }
-async function receipt(id){const s=(await all('sales')).find(x=>x.id===id);if(!s)return;const cfg=(await all('settings')).find(x=>x.key==='business')||{};const w=window.open('','_blank','width=420,height=650');if(!w){toast('Allow pop-ups to print receipts.');return}w.document.write(`<html><head><title>${s.receipt}</title><style>body{font:12px Arial;padding:18px;color:#000}h2{text-align:center;font-size:17px}p{text-align:center}table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px dashed #aaa}.r{text-align:right}.total{font-weight:bold;font-size:15px}</style></head><body><h2>${esc(cfg.name||'YOUR PHARMACY & MART')}</h2><p>Sales receipt · ${s.date}<br>${s.receipt}</p><hr>${s.items.map(i=>`<table><tr><td>${esc(i.name)} × ${i.qty}</td><td class="r">${money(i.price*i.qty)}</td></tr></table>`).join('')}<hr><p class="total">TOTAL: ${money(s.total)}</p><p>Payment: ${esc(s.payment)}</p>${Array.isArray(s.paymentBreakdown)&&s.paymentBreakdown.length>1?`<p>${s.paymentBreakdown.map(p=>esc(p.method)+': '+money(p.amount)).join('<br>')}</p>`:''}${s.amountReceived!=null&&(s.payment==='Cash'||Number(s.change||0)>0)?`<p>Cash received: ${money(s.amountReceived)}<br>Change: ${money(s.change||0)}</p>`:''}<p>Cashier: ${esc(s.cashier||'—')}</p><p>${esc(cfg.phone||'')}</p><p>Thank you for your business.</p><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()}
+async function receipt(id){const s=(await all('sales')).find(x=>x.id===id);if(!s)return;const cfg=(await all('settings')).find(x=>x.key==='business')||{};const w=window.open('','_blank','width=420,height=650');if(!w){toast('Allow pop-ups to print receipts.');return}w.document.write(`<html><head><title>${s.receipt}</title><style>body{font:12px Arial;padding:18px;color:#000}h2{text-align:center;font-size:17px}p{text-align:center}table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px dashed #aaa}.r{text-align:right}.total{font-weight:bold;font-size:15px}
+/* Single-panel DESTHER authentication: split-screen removed */
+.auth-gate{position:fixed!important;inset:0!important;z-index:9999!important;display:none;align-items:center!important;justify-content:center!important;overflow:auto!important;padding:24px!important;box-sizing:border-box;background:radial-gradient(ellipse at 15% 10%,#e6edff 0,transparent 38%),linear-gradient(135deg,#f4f6fc,#e9eef8)!important;color:#17243a!important}
+.auth-form-side{display:flex!important;flex:0 1 460px!important;width:min(460px,100%)!important;min-width:0!important;min-height:0!important;align-items:center!important;justify-content:center!important;padding:0!important;background:transparent!important}
+.auth-form-wrap{width:100%!important;max-width:460px!important;box-sizing:border-box!important;padding:clamp(24px,5vw,42px)!important;border:1px solid #ffffff!important;border-radius:24px!important;background:#fff!important;box-shadow:0 24px 70px #263c7924!important;backdrop-filter:none!important}
+.auth-mobile-brand{display:flex!important;justify-content:center!important;margin:0 auto 18px!important}
+.auth-form-eyebrow{display:block!important;text-align:center!important}
+.auth-form-wrap h1,.auth-form-wrap .subtitle{text-align:center!important}
+.auth-fields{margin-top:24px!important}
+.auth-submit{width:100%!important;margin-top:12px!important}
+.auth-links{text-align:center!important}
+.auth-footnote{text-align:center!important}
+@media(max-width:520px){.auth-gate{padding:16px!important}.auth-form-wrap{padding:24px 20px!important;border-radius:20px!important}}
+</style></head><body><h2>${esc(cfg.name||'YOUR PHARMACY & MART')}</h2><p>Sales receipt · ${s.date}<br>${s.receipt}</p><hr>${s.items.map(i=>`<table><tr><td>${esc(i.name)} × ${i.qty}</td><td class="r">${money(i.price*i.qty)}</td></tr></table>`).join('')}<hr><p class="total">TOTAL: ${money(s.total)}</p><p>Payment: ${esc(s.payment)}</p>${Array.isArray(s.paymentBreakdown)&&s.paymentBreakdown.length>1?`<p>${s.paymentBreakdown.map(p=>esc(p.method)+': '+money(p.amount)).join('<br>')}</p>`:''}${s.amountReceived!=null&&(s.payment==='Cash'||Number(s.change||0)>0)?`<p>Cash received: ${money(s.amountReceived)}<br>Change: ${money(s.change||0)}</p>`:''}<p>Cashier: ${esc(s.cashier||'—')}</p><p>${esc(cfg.phone||'')}</p><p>Thank you for your business.</p><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()}
 async function exportReorderPlan(){const [ps,ss]=await Promise.all([all('products'),all('sales')]),since=Date.now()-30*864e5,sold=new Map();ss.filter(s=>s.at&&new Date(s.at).getTime()>=since).forEach(s=>(s.items||[]).forEach(it=>sold.set(it.id,(sold.get(it.id)||0)+Number(it.qty||0))));const rows=[['Product','SKU','30-day sold','Average daily demand','On hand','Reorder level','Suggested order quantity','Unit cost','Estimated order cost'],...ps.filter(p=>Number(p.stock)<=Number(p.reorder)).map(p=>{const qty30=sold.get(p.id)||0,daily=qty30/30,safety=Math.max(Number(p.reorder)||0,Math.ceil(daily*14)),target=Math.max(Number(p.reorder||0)*2,Math.ceil(daily*30)+safety),qty=Math.max(0,target-Number(p.stock||0));return [p.name,p.sku,qty30,daily.toFixed(2),p.stock,p.reorder,qty,p.cost||0,qty*Number(p.cost||0)]})];const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');download(csv,'desther-pharmacy-reorder-plan-'+new Date().toISOString().slice(0,10)+'.csv','text/csv');toast('Demand-based reorder plan exported. Confirm lead times and stock before ordering.')}
 async function exportProducts(){const ps=await all('products');const csv=['Name,Category,SKU,Barcode,Price,Cost,Stock,Reorder,Expiry',...ps.map(p=>[p.name,p.category,p.sku,p.barcode,p.price,p.cost,p.stock,p.reorder,p.expiry].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(','))].join('\n');download(csv,'pharmamart-products.csv','text/csv')}
 async function backup(){const stores=['products','sales','customers','users','settings','audit','expenses','suppliers','batches','purchases','journals','journalEntries','prescriptions','controlled','adr','loginHistory','sessions','branches','customerPayments','supplierPayments','supplierInvoices','supplierAllocations','supplierReconciliations','claims','returns','stockMovements'],data={app:'PharmaMart',version:1,createdAt:new Date().toISOString(),stores:{}};for(const s of stores)data.stores[s]=await allRaw(s);download(JSON.stringify(data,null,2),'pharmamart-backup-'+new Date().toISOString().slice(0,10)+'.json','application/json');await audit('Created backup','Full local database export');toast('Backup file prepared. Save it somewhere safe.')}
